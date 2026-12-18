@@ -1,4 +1,4 @@
-name: Test and publish Ubuntu Monitor
+name: Test and publish Linux Monitor
 
 on:
   push:
@@ -52,3 +52,24 @@ jobs:
           platforms: arm64
       - name: Pull and run latest on both architectures without registry login
         run: bash ci/images.sh anonymous
+
+  previews:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check both languages and capture sample dashboards
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          npm install --prefix "$RUNNER_TEMP/preview" --no-audit --no-fund --ignore-scripts playwright@1.56.1
+          NODE_PATH="$RUNNER_TEMP/preview/node_modules" node ci/screenshots.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-monitor-previews
+          path: docs/images/*.png
+          if-no-files-found: error
+          retention-days: 3

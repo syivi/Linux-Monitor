@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 LABEL org.opencontainers.image.title="Linux Monitor" \
       org.opencontainers.image.description="Self-hosted Linux dashboard for system metrics, disk I/O, traffic and latency" \
-      org.opencontainers.image.source="https://github.com/sy-dev-c/linux-monitor"
+      org.opencontainers.image.source="https://github.com/syivi/linux-monitor"
 RUN apt-get -o Acquire::Retries=3 update \
     && apt-get -o Acquire::Retries=3 install -y --no-install-recommends iputils-ping ca-certificates \
     && rm -rf /var/lib/apt/lists/* \

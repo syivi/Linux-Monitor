@@ -29,18 +29,18 @@ The container needs host networking, readable `/proc` and `/sys` mounts and a wr
 Use Docker Engine on Linux amd64 or arm64. Check that the container name `linux-monitor` and port `8091` are free. For an existing installation, read the migration notes first.
 
 ```bash
-docker run -d --name linux-monitor --restart unless-stopped --network host --read-only --cap-drop ALL --cap-add NET_RAW --security-opt no-new-privileges -v /proc:/host/proc:ro -v /sys:/host/sys:ro -v linux-monitor-data:/data ghcr.io/sy-dev-c/linux-monitor:latest
+docker run -d --pull=always --name linux-monitor --restart unless-stopped --network host --read-only --cap-drop ALL --cap-add NET_RAW --security-opt no-new-privileges -v /proc:/host/proc:ro -v /sys:/host/sys:ro -v linux-monitor-data:/data ghcr.io/syivi/linux-monitor:latest
 ```
 
 The dashboard listens on [127.0.0.1:8091](http://127.0.0.1:8091/) with no login. Use the SSH tunnel below for remote viewing. The container shares host networking, reads the host's `/proc` and `/sys` through read-only mounts and uses `NET_RAW` for 30-second pings to the four targets listed below. To disable external probes, insert `-e PING_ENABLED=false` before the image name. Use `-e PORT=18091` to change the port.
 
 The named Docker volume `linux-monitor-data` holds application data. Disk usage reflects the filesystem containing this volume. To upgrade, back up your data and pull the desired version, then stop and remove the old container and recreate it with the same volume and options. Compose data from `./data` does not migrate automatically. To reuse it, stop the original instance and replace `linux-monitor-data:/data` with the absolute path to the original data directory followed by `:/data`.
 
-When migrating from `ubuntu-monitor`, keep the original bind mount or named volume `ubuntu-monitor-data`. Stop the original instance before sharing its port or storage. Old images remain available at their original address. New releases use `linux-monitor`.
+When migrating from `ubuntu-monitor`, keep the original bind mount or named volume `ubuntu-monitor-data`. Stop the original instance before sharing its port or storage. Legacy images are available at `ghcr.io/syivi/ubuntu-monitor`. New releases use `ghcr.io/syivi/linux-monitor`.
 
 ### Image versions
 
-- `latest` tracks stable releases. Pin a version with `ghcr.io/sy-dev-c/linux-monitor:v1.3.1`.
+- `latest` tracks stable releases. Pin a version with `ghcr.io/syivi/linux-monitor:v1.3.2`.
 - `dev` tracks tested builds on the main branch. Published images expose the application code and static assets. Keep private information out of those files.
 - GitHub-hosted Actions run unit tests and container checks for both architectures before publishing. Pushing a `vMAJOR.MINOR.PATCH` tag updates the versioned tag and `latest`. A manual workflow run only checks anonymous pulls and startup of the public image.
 

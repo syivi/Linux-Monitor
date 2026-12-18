@@ -11,6 +11,18 @@ verify_index() {
 
 case "$1" in
   test)
+    # Catch outdated installation commands after a repository or owner rename.
+    for readme in README.md README.en.md; do
+      example=$(grep '^docker run ' "$readme")
+      if [[ "$example" != *" $image:latest" ]]; then
+        echo "::error file=$readme::Expected the installation command to use $image:latest"
+        exit 1
+      fi
+    done
+    if [[ "$(grep '^docker run ' README.md)" != "$(grep '^docker run ' README.en.md)" ]]; then
+      echo "::error::Chinese and English installation commands differ"
+      exit 1
+    fi
     python3 -B -m unittest discover -s tests -v
     node --check static/app.js
     docker compose --env-file .env.example config -q
@@ -34,6 +46,7 @@ case "$1" in
     unset GHCR_TOKEN
     trap 'docker logout ghcr.io' EXIT
     docker buildx build --platform "$platforms" --push --provenance=false \
+      --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
       --label "org.opencontainers.image.revision=$GITHUB_SHA" \
       --label "org.opencontainers.image.version=$version" \
       --annotation "index:org.opencontainers.image.description=Self-hosted Linux system dashboard with disk I/O, traffic and latency charts" \

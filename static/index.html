@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>Ubuntu Monitor</title>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <div><h1>Monitor</h1></div>
+        <div class="statusbox">
+          <button type="button" id="langToggle" class="langcontrol">
+            <span data-i18n="language">语言</span><strong id="langTarget">English</strong>
+          </button>
+          <div id="status" class="status"><i></i> 正在连接</div>
+          <div id="clock" class="muted">—</div>
+          <div id="uptime" class="muted">运行时间 —</div>
+        </div>
+      </header>
+      <div class="sectionhead"><h2 data-i18n="overview">系统概览</h2></div>
+      <section class="overview" aria-label="系统资源" data-i18n-aria="resources">
+        <article class="panel metric">
+          <div class="label">
+            <span data-i18n="cpuUsage">CPU 使用率</span><span class="tag" id="cores">— 核</span>
+          </div>
+          <div class="metricbody">
+            <div class="ring" id="cpuRing"><strong id="cpu">—</strong></div>
+            <div class="detail">
+              <b data-i18n="processor">处理器</b
+              ><small
+                ><span data-i18n="cpuTemperature">CPU 温度</span> <span id="cpuTemp">—</span></small
+              ><small><span data-i18n="cpuPower">CPU 功率</span> <span id="cpuPower">—</span></small
+              ><small
+                ><span data-i18n="processCount">运行进程</span>
+                <span
+                  id="processCount"
+                  style="margin-left: 3px; color: var(--text); font-weight: 600"
+                  >—</span
+                ></small
+              >
+            </div>
+          </div>
+        </article>
+        <article class="panel metric">
+          <div class="label">
+            <span data-i18n="memoryUsage">内存使用率</span><span class="tag">RAM</span>
+          </div>
+          <div class="metricbody">
+            <div class="ring mint" id="memRing"><strong id="mem">—</strong></div>
+            <div class="detail">
+              <b id="memSize">—</b><small data-i18n="usedTotal">已用 / 总容量</small>
+            </div>
+          </div>
+        </article>
+        <article class="panel metric">
+          <div class="label">
+            <span data-i18n="diskUsage">磁盘使用率</span><span class="tag">FILESYSTEM</span>
+          </div>
+          <div class="metricbody">
+            <div class="ring amber" id="diskRing"><strong id="disk">—</strong></div>
+            <div class="detail"><b id="diskSize">—</b><small id="diskFree">可用 —</small></div>
+          </div>
+        </article>
+        <article class="panel load">
+          <div class="label">
+            <span data-i18n="loadAverage">负载平均值</span><span class="tag">LOAD</span>
+          </div>
+          <div class="loadgrid">
+            <div><strong id="load1">—</strong><small data-i18n="minute1">1 分钟</small></div>
+            <div><strong id="load5">—</strong><small data-i18n="minute5">5 分钟</small></div>
+            <div><strong id="load15">—</strong><small data-i18n="minute15">15 分钟</small></div>
+          </div>
+        </article>
+      </section>
+      <section class="twocol">
+        <article class="panel">
+          <div class="label">
+            <span data-i18n="networkUsage">网络使用率</span><span id="iface" class="tag">—</span>
+          </div>
+          <div class="pair">
+            <div>
+              <small class="green" data-i18n="download">↓ 下载</small><strong id="rx">—</strong>
+            </div>
+            <div>
+              <small class="violet" data-i18n="upload">↑ 上传</small><strong id="tx">—</strong>
+            </div>
+          </div>
+          <div class="traffic-total">
+            <span data-i18n="trafficTotal">累计上传下载流量</span>
+            <div class="traffic-values">
+              <b class="green" id="rxSum">—</b><b class="violet" id="txSum">—</b>
+            </div>
+          </div>
+          <canvas
+            class="spark"
+            id="netChart"
+            aria-label="最近五分钟网络上下行速度（20 秒平均）"
+            data-i18n-aria="netChart"
+          ></canvas>
+          <div class="legendmini">
+            <span data-i18n="lastFive">最近 5 分钟</span> ·
+            <span data-i18n="networkAverage">20 秒平均</span> ·
+            <span class="green" data-i18n="downloadWord">下载</span> /
+            <span class="violet" data-i18n="uploadWord">上传</span>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="label">
+            <span data-i18n="diskIo">磁盘 I/O</span><span id="diskNames" class="tag">—</span>
+          </div>
+          <div class="pair">
+            <div>
+              <small class="blue" data-i18n="read">↓ 读取</small><strong id="read">—</strong>
+            </div>
+            <div>
+              <small class="pink" data-i18n="write">↑ 写入</small><strong id="write">—</strong>
+            </div>
+          </div>
+          <div class="traffic-total io-total">
+            <span data-i18n="diskTotals">累计读取和写入</span>
+            <div class="traffic-values">
+              <b class="blue" id="readSum">—</b><b class="pink" id="writeSum">—</b>
+            </div>
+          </div>
+          <canvas
+            class="spark"
+            id="ioChart"
+            aria-label="最近五分钟磁盘读写速度"
+            data-i18n-aria="ioChart"
+          ></canvas>
+          <div class="legendmini">
+            <span data-i18n="lastFive">最近 5 分钟</span> ·
+            <span class="blue" data-i18n="readWord">读取</span> /
+            <span class="pink" data-i18n="writeWord">写入</span>
+          </div>
+        </article>
+      </section>
+      <div id="quality">
+        <div class="sectionhead">
+          <h2>
+            <span data-i18n="networkQuality">网络质量</span> <span class="outline">ICMP</span>
+          </h2>
+          <span data-i18n="sampleWindow">过去 24 小时 · 30 秒采样</span>
+        </div>
+        <section class="panel pingpanel">
+          <div class="pinghead">
+            <div><h3 data-i18n="latencyTrend">延迟趋势</h3></div>
+            <div class="ranges" id="ranges">
+              <button data-hours="1" aria-pressed="false">1H</button
+              ><button data-hours="6" aria-pressed="false">6H</button
+              ><button class="active" data-hours="24" aria-pressed="true">24H</button>
+            </div>
+          </div>
+          <div class="targets" id="targets"></div>
+          <div class="plotwrap">
+            <canvas
+              id="pingChart"
+              aria-label="四个目标过去Ping 延迟折线图"
+              data-i18n-aria="pingChart"
+              tabindex="0"
+            ></canvas>
+            <div id="tip" class="tip" hidden></div>
+          </div>
+          <div class="chartnote">
+            <span data-i18n="latencyNote">延迟单位 ms · 断线表示无响应或无采样</span
+            ><span id="historyNote">等待首个采样…</span>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

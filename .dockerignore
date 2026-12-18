@@ -1,0 +1,9 @@
+# Only the application and its static assets belong in the build context.
+**
+!Dockerfile
+!app.py
+!static/
+!static/index.html
+!static/app.js
+!static/style.css
+!static/logo.svg

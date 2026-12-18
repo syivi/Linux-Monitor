@@ -1,0 +1,35 @@
+# Host configuration and persistent data
+.env
+.env.*
+!.env.example
+*.env
+/data/
+/disk-probe/
+*.sqlite*
+*.db
+*.db-*
+*.log
+*.pem
+*.key
+/compose.override.y*ml
+
+# Python and developer tools
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.DS_Store
+.idea/
+.vscode/
+node_modules/
+
+# Local backups
+*.zip
+*.tar
+*.tgz
+*.tar.gz
+*.bak
+*~

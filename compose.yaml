@@ -1,0 +1,30 @@
+services:
+  monitor:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      BIND_IP: ${BIND_IP:-127.0.0.1}
+      PORT: ${PORT:-8091}
+      NET_INTERFACE: ${NET_INTERFACE:-}
+      DOWNLOAD_MBPS: ${DOWNLOAD_MBPS:-0}
+      UPLOAD_MBPS: ${UPLOAD_MBPS:-0}
+      DISK_DEVICES: ${DISK_DEVICES:-}
+      DISK_PATH: /host/disk
+      PING_ENABLED: "${PING_ENABLED:-true}"
+    volumes:
+      - ./data:/data
+      - /proc:/host/proc:ro
+      - ./disk-probe:/host/disk:ro
+      - /sys:/host/sys:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 80

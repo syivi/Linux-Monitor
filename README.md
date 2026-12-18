@@ -1,0 +1,122 @@
+# Ubuntu Monitor
+
+简体中文 · [English](README.en.md) · [手机界面](docs/images/mobile-zh.png)
+
+Ubuntu Monitor 是一个自托管的单机监控面板。打开浏览器就能查看主机负载、磁盘读写、网络流量和最近 24 小时的网络延迟。一个 Docker Compose 服务即可运行，后端使用 Python 标准库和 SQLite，前端无需构建。
+
+![Ubuntu Monitor 中文界面，显示系统概览、网络与磁盘趋势和延迟曲线](docs/images/dashboard-zh.png)
+
+截图使用示例数据。右上角可切换中英文，浏览器会记住语言选择。图表时间按浏览器所在时区显示。
+
+## 面板能看到什么
+
+| 区域 | 显示内容 | 如何读数 |
+| --- | --- | --- |
+| 系统概览 | CPU、内存、磁盘使用率、进程数和平均负载 | 每 2 秒采集一次。负载依次为最近 1、5、15 分钟的平均值 |
+| 硬件 | CPU 温度和封装功率 | 取决于内核传感器和读取权限。无法读取时显示 `—` |
+| 网络 | 当前上下行速率、开机以来的累计流量 | 监控一张网卡。最近 5 分钟的曲线按 20 秒取平均 |
+| 磁盘 I/O | 读写速率和累计读写量 | 汇总所选设备，显示最近 5 分钟的变化 |
+| 网络质量 | 四个目标的延迟、24 小时均值和无响应率 | 每 30 秒采样。点目标卡片可隐藏曲线，点 1H、6H、24H 可调整时间范围 |
+
+## 一条命令安装
+
+在一台已安装 Docker Engine 的 Linux 主机上运行。支持 amd64 和 arm64。请先确认容器名 `ubuntu-monitor` 和端口 `8091` 尚未使用。已有安装请先看下面的迁移说明。
+
+```bash
+docker run -d --name ubuntu-monitor --restart unless-stopped --network host --read-only --cap-drop ALL --cap-add NET_RAW --security-opt no-new-privileges -v /proc:/host/proc:ro -v /sys:/host/sys:ro -v ubuntu-monitor-data:/data ghcr.io/sy-dev-c/ubuntu-monitor:latest
+```
+
+面板仅监听 [127.0.0.1:8091](http://127.0.0.1:8091/)，没有登录验证。异地访问请使用下方的 SSH 隧道。容器共享主机网络，只读访问主机的 `/proc` 和 `/sys`，并使用 `NET_RAW` 每 30 秒探测下方列出的四个目标。若不希望发送外部 Ping，在镜像名前加入 `-e PING_ENABLED=false`。也可用 `-e PORT=18091` 修改端口。
+
+一行版使用 Docker 命名卷 `ubuntu-monitor-data` 保存数据，磁盘容量显示该卷所在的文件系统。升级时先备份数据并拉取目标版本，再停止和移除旧容器，用原命名卷和相同参数重新创建。旧版 Compose 的 `./data` 不会自动迁入命名卷。要保留旧数据，可将命令中的 `ubuntu-monitor-data:/data` 改成原数据目录的绝对路径加 `:/data`，并确保旧实例已停止。
+
+### 镜像版本
+
+- `latest` 跟随稳定版。指定版本可用 `ghcr.io/sy-dev-c/ubuntu-monitor:v1.3.0`。
+- `dev` 跟随主分支上通过测试的构建。镜像内容公开，提交前不要在程序或静态资源中写入隐私信息。
+- GitHub Actions 在托管环境中运行单元测试、两种架构的容器验证和镜像发布。推送 `v主版本.次版本.修订号` 标签时同步更新版本标签与 `latest`。手动运行工作流只检查公开镜像能否匿名拉取并启动。
+
+## 从源码使用 Compose 部署
+
+在**要监控的 Ubuntu 主机**上操作。需要 Linux 版 Docker Engine、Docker Compose 插件和可用的 `docker compose` 命令。应用使用宿主机网络，并只读挂载 Linux 的 `/proc` 和 `/sys`。Mac 可用于浏览面板，无需在 Mac 上安装或运行采集器。
+
+> 默认监听 `127.0.0.1:8091`。页面、API 和自定义壁纸均无登录验证，建议保留本机监听，通过 SSH 隧道访问。请勿直接将端口开放到公网。
+
+1. 将仓库克隆或解压到一个**新的目录**，进入包含 `compose.yaml` 的项目根目录。已有安装请看下方的升级说明。
+2. 将 [配置模板](.env.example) 复制为 `.env`，按需编辑。默认会向 `1.1.1.1`、`8.8.8.8`、`google.com` 和 `bilibili.com` 发起 IPv4 Ping。要禁止这些外部探测，在首次启动前设置 `PING_ENABLED=false`。
+
+   ```bash
+   cp -n .env.example .env
+   ```
+
+3. 让 Docker 自动创建 `data/` 和 `disk-probe/`。用普通账户提前创建只允许目录所有者写入的 `data/`，可能导致 SQLite 无法建库。
+
+   ```bash
+   docker compose config -q
+   docker compose up -d --build --wait
+   docker compose ps
+   curl -fsS http://127.0.0.1:8091/health
+   ```
+
+当健康检查返回 `ok` 后，在主机浏览器打开 [本机面板](http://127.0.0.1:8091/)。CPU 使用率和速率需要两次采样，第一次打开时等待数秒即可。更改了监听地址或端口时，记得同步调整访问地址。
+
+### 从其他电脑查看
+
+在查看端把 `user@server` 换成自己的 SSH 用户和主机，建立隧道后保持终端开启。
+
+```bash
+ssh -N -L 127.0.0.1:18091:127.0.0.1:8091 user@server
+```
+
+打开 [http://127.0.0.1:18091/](http://127.0.0.1:18091/)。关闭隧道只会结束这条访问连接，主机仍继续采集。
+
+## 配置
+
+修改 `.env` 后执行 `docker compose up -d` 让容器应用新配置。单独执行 `restart` 不会重新载入环境变量。
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `BIND_IP` | `127.0.0.1` | 监听的本机 IPv4 地址。改成内网地址后，能连到该端口的设备都可查看面板 |
+| `PORT` | `8091` | 主机上的空闲 TCP 端口 |
+| `NET_INTERFACE` | 留空 | 启动时选择路由度量值最低的有效 IPv4 默认路由网卡。可填 `enp3s0` 等具体名称 |
+| `DOWNLOAD_MBPS` | `0` | 下行带宽，单位 Mbps。大于零时 API 返回下载利用率 |
+| `UPLOAD_MBPS` | `0` | 上行带宽，单位 Mbps。大于零时 API 返回上传利用率 |
+| `DISK_DEVICES` | 留空 | 自动识别常见整盘设备。可填 `nvme0n1,sda`，不带 `/dev/`，避免同时统计整盘和它的分区 |
+| `PING_ENABLED` | `true` | 设为 `false` 会停止外部 Ping、隐藏网络质量区，并保留已有数据库 |
+
+用 `ip -br link` 和 `ip -4 route show default` 核对网卡，用 `lsblk -o NAME,TYPE,SIZE,MOUNTPOINTS` 核对磁盘。没有 IPv4 默认路由或使用多网卡、VPN 时，建议手动指定网卡。
+
+**磁盘容量和读写量是独立的。** 容量卡片显示 `disk-probe/` 所在文件系统。要监控其他挂载点的容量，可将 Compose 中 `./disk-probe:/host/disk:ro` 的左侧改为目标文件系统中的专用空目录。`DISK_DEVICES` 只影响 I/O 统计。
+
+## 数据、备份与升级
+
+| 路径 | 内容 |
+| --- | --- |
+| `.env` | 这台主机的配置 |
+| `data/ping.sqlite3` | 最近 24 小时的 Ping 记录。启用探测时清理过期数据 |
+| `data/boot-traffic.sqlite3` | 当前开机周期和所选网卡的流量计数。主机重启或更换网卡后重新计算 |
+| `data/background.jpg` | 可选的自定义 JPEG 壁纸。默认使用本地渐变背景 |
+
+上述文件已从 Git 和 Docker 构建上下文中排除。实时曲线保存在内存中，容器重启后会重新积累。壁纸可在首次部署后放入 `data/`，确保容器可读，换图后可强制刷新浏览器缓存。任何能访问面板的人也能访问壁纸。
+
+升级前先停止采集，将 `.env` 和整个 `data/` 复制到仓库以外的私有备份位置，包括 SQLite 的辅助文件。替换源码时保留原配置和数据，随后再次运行 `docker compose up -d --build --wait`，并核对健康状态及历史曲线。
+
+**从旧版迁移**时，先确认原有的监听地址和网卡设置。旧版 `.env` 中的显式值会覆盖新默认值。新版由 Compose 自动命名容器。先确认旧实例已停止并释放端口，避免两个实例同时写入同一数据目录。
+
+## 排查问题
+
+| 现象 | 优先检查 |
+| --- | --- |
+| 容器启动失败 | 查看 `docker compose logs --tail=60 monitor`。确认端口空闲、监听地址属于本机 |
+| SQLite 无法打开 | 检查 `data/` 及数据库的所有者和写权限。全新安装时可移走预建的空目录，让 Docker 创建。已有数据先备份，避免直接删除或全局放宽权限 |
+| 网络速率始终为 `—` | 确认 `NET_INTERFACE` 与主机上的实际网卡名称一致 |
+| 温度或功率为 `—` | 需要可读的 CPU 温度传感器或 Intel RAPL 封装能耗计数器。无需为此启用特权容器 |
+| Ping 有断线 | 无响应或缺样都会出现断线。检查 DNS、网络和 ICMP 策略。容器使用 `NET_RAW` 发起探测 |
+
+## 接口与测试
+
+- `GET /health` 在最近 15 秒内收到系统采样时返回 HTTP 200，否则返回 503。它不检查外部网络是否可达。
+- `GET /api/metrics` 返回最新系统指标及最近 5 分钟的速率样本。速率单位为字节每秒。
+- `GET /api/ping` 返回按目标分组的时间戳和毫秒延迟。时间戳为 Unix 秒，`null` 表示该次没有收到有效回复。
+
+开发时可在项目根目录用 Python 3.12 执行 `python3 -m unittest discover -s tests -v`。测试使用临时文件，不需要访问外部网络。

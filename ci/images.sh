@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
+image="ghcr.io/${GITHUB_REPOSITORY,,}"
+platforms=linux/amd64,linux/arm64
+
+verify_index() {
+  docker buildx imagetools inspect --raw "$1" | jq -e '
+    [.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]'
+}
+
+case "$1" in
+  test)
+    python3 -B -m unittest discover -s tests -v
+    node --check static/app.js
+    docker compose --env-file .env.example config -q
+    for arch in amd64 arm64; do
+      docker buildx build --platform "linux/$arch" --load -t "monitor-test:$arch" .
+      bash ci/smoke.sh "monitor-test:$arch" "$arch"
+    done
+    ;;
+  publish)
+    if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+      version=dev
+      tags=(-t "$image:dev")
+    elif [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+      version="$GITHUB_REF_NAME"
+      tags=(-t "$image:$version" -t "$image:latest")
+    else
+      echo 'Unsupported release ref' >&2
+      exit 1
+    fi
+    echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+    unset GHCR_TOKEN
+    trap 'docker logout ghcr.io' EXIT
+    docker buildx build --platform "$platforms" --push --provenance=false \
+      --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+      --label "org.opencontainers.image.version=$version" \
+      --annotation "index:org.opencontainers.image.description=Self-hosted Ubuntu system dashboard with disk I/O, traffic and latency charts" \
+      "${tags[@]}" .
+    verify_index "$image:$version"
+    if [[ "$version" != dev ]]; then verify_index "$image:latest"; fi
+    ;;
+  anonymous)
+    # A fresh job with no GHCR login or package permissions.
+    docker logout ghcr.io
+    verify_index "$image:latest"
+    for arch in amd64 arm64; do
+      docker pull --platform "linux/$arch" "$image:latest"
+      bash ci/smoke.sh "$image:latest" "$arch"
+    done
+    ;;
+  *) exit 2 ;;
+esac

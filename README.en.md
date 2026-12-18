@@ -1,10 +1,10 @@
-# Ubuntu Monitor
+# Linux Monitor
 
 [简体中文](README.md) · English · [Mobile view](docs/images/mobile-en.png)
 
-Ubuntu Monitor is a self-hosted dashboard for one Ubuntu machine. It shows host load, disk activity, network traffic and the last 24 hours of latency in a browser. A single Docker Compose service runs the Python standard library backend and SQLite. The frontend needs no build step.
+Linux Monitor is a self-hosted dashboard for one Linux machine. It shows host load, disk activity, network traffic and the last 24 hours of latency in a browser. A single Docker Compose service runs the Python standard library backend and SQLite. The frontend needs no build step.
 
-![Ubuntu Monitor in English showing system resources, traffic, disk activity and latency](docs/images/dashboard-en.png)
+![Linux Monitor in English showing system resources, traffic, disk activity and latency](docs/images/dashboard-en.png)
 
 The screenshots use sample data. Switch languages in the top right. Your browser remembers the selection and displays chart times in its local time zone.
 
@@ -18,27 +18,35 @@ The screenshots use sample data. Switch languages in the top right. Your browser
 | Disk I/O | Read and write rates and cumulative totals | Combines selected devices and plots the last five minutes |
 | Network quality | Latency, 24-hour average and no-response rate for four targets | Samples every 30 seconds. Select a card to toggle its line, or choose 1H, 6H or 24H to adjust the chart |
 
+## Compatibility
+
+Designed for 64-bit Linux hosts with Docker Engine. GitHub-hosted Ubuntu runners check native amd64 and emulated arm64 using QEMU. Debian, Fedora and RHEL expose the same Linux interfaces but have not been individually verified. There is no 32-bit ARM image.
+
+The container needs host networking, readable `/proc` and `/sys` mounts and a writable data volume. Restricted NAS platforms, nested containers and VM-based engines may hide the physical host. CPU temperature and power depend on drivers and permissions. Disable ping if the network blocks ICMP.
+
 ## One-command installation
 
-Use Docker Engine on Linux amd64 or arm64. Check that the container name `ubuntu-monitor` and port `8091` are free. For an existing installation, read the migration notes first.
+Use Docker Engine on Linux amd64 or arm64. Check that the container name `linux-monitor` and port `8091` are free. For an existing installation, read the migration notes first.
 
 ```bash
-docker run -d --name ubuntu-monitor --restart unless-stopped --network host --read-only --cap-drop ALL --cap-add NET_RAW --security-opt no-new-privileges -v /proc:/host/proc:ro -v /sys:/host/sys:ro -v ubuntu-monitor-data:/data ghcr.io/sy-dev-c/ubuntu-monitor:latest
+docker run -d --name linux-monitor --restart unless-stopped --network host --read-only --cap-drop ALL --cap-add NET_RAW --security-opt no-new-privileges -v /proc:/host/proc:ro -v /sys:/host/sys:ro -v linux-monitor-data:/data ghcr.io/sy-dev-c/linux-monitor:latest
 ```
 
 The dashboard listens on [127.0.0.1:8091](http://127.0.0.1:8091/) with no login. Use the SSH tunnel below for remote viewing. The container shares host networking, reads the host's `/proc` and `/sys` through read-only mounts and uses `NET_RAW` for 30-second pings to the four targets listed below. To disable external probes, insert `-e PING_ENABLED=false` before the image name. Use `-e PORT=18091` to change the port.
 
-The named Docker volume `ubuntu-monitor-data` holds application data. Disk usage reflects the filesystem containing this volume. To upgrade, back up your data and pull the desired version, then stop and remove the old container and recreate it with the same volume and options. Compose data from `./data` does not migrate automatically. To reuse it, stop the original instance and replace `ubuntu-monitor-data:/data` with the absolute path to the original data directory followed by `:/data`.
+The named Docker volume `linux-monitor-data` holds application data. Disk usage reflects the filesystem containing this volume. To upgrade, back up your data and pull the desired version, then stop and remove the old container and recreate it with the same volume and options. Compose data from `./data` does not migrate automatically. To reuse it, stop the original instance and replace `linux-monitor-data:/data` with the absolute path to the original data directory followed by `:/data`.
+
+When migrating from `ubuntu-monitor`, keep the original bind mount or named volume `ubuntu-monitor-data`. Stop the original instance before sharing its port or storage. Old images remain available at their original address. New releases use `linux-monitor`.
 
 ### Image versions
 
-- `latest` tracks stable releases. Pin a version with `ghcr.io/sy-dev-c/ubuntu-monitor:v1.3.0`.
+- `latest` tracks stable releases. Pin a version with `ghcr.io/sy-dev-c/linux-monitor:v1.3.1`.
 - `dev` tracks tested builds on the main branch. Published images expose the application code and static assets. Keep private information out of those files.
 - GitHub-hosted Actions run unit tests and container checks for both architectures before publishing. Pushing a `vMAJOR.MINOR.PATCH` tag updates the versioned tag and `latest`. A manual workflow run only checks anonymous pulls and startup of the public image.
 
 ## Build from source with Compose
 
-Run the service **on the Ubuntu host you want to monitor**. Install Docker Engine for Linux with the Docker Compose plugin and confirm that `docker compose` is available. The service uses host networking and read-only mounts of the host's Linux `/proc` and `/sys`. A Mac can view the dashboard in a browser without running the collector.
+Run the service **on the Linux host you want to monitor**. Install Docker Engine for Linux with the Docker Compose plugin and confirm that `docker compose` is available. The service uses host networking and read-only mounts of the host's Linux `/proc` and `/sys`. A Mac can view the dashboard in a browser without running the collector.
 
 > The default listener is `127.0.0.1:8091`. The dashboard, API and custom wallpaper have no built-in authentication. Keep the loopback binding and use SSH forwarding for remote access. Do not expose the port directly to the internet.
 

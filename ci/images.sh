@@ -36,7 +36,7 @@ case "$1" in
     docker buildx build --platform "$platforms" --push --provenance=false \
       --label "org.opencontainers.image.revision=$GITHUB_SHA" \
       --label "org.opencontainers.image.version=$version" \
-      --annotation "index:org.opencontainers.image.description=Self-hosted Ubuntu system dashboard with disk I/O, traffic and latency charts" \
+      --annotation "index:org.opencontainers.image.description=Self-hosted Linux system dashboard with disk I/O, traffic and latency charts" \
       "${tags[@]}" .
     verify_index "$image:$version"
     if [[ "$version" != dev ]]; then verify_index "$image:latest"; fi

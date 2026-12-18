@@ -1,10 +1,10 @@
-# Ubuntu Monitor
+# Linux Monitor
 
 简体中文 · [English](README.en.md) · [手机界面](docs/images/mobile-zh.png)
 
-Ubuntu Monitor 是一个自托管的单机监控面板。打开浏览器就能查看主机负载、磁盘读写、网络流量和最近 24 小时的网络延迟。一个 Docker Compose 服务即可运行，后端使用 Python 标准库和 SQLite，前端无需构建。
+Linux Monitor 是一个自托管的单机监控面板。打开浏览器就能查看主机负载、磁盘读写、网络流量和最近 24 小时的网络延迟。一个 Docker Compose 服务即可运行，后端使用 Python 标准库和 SQLite，前端无需构建。
 
-![Ubuntu Monitor 中文界面，显示系统概览、网络与磁盘趋势和延迟曲线](docs/images/dashboard-zh.png)
+![Linux Monitor 中文界面，显示系统概览、网络与磁盘趋势和延迟曲线](docs/images/dashboard-zh.png)
 
 截图使用示例数据。右上角可切换中英文，浏览器会记住语言选择。图表时间按浏览器所在时区显示。
 
@@ -18,27 +18,35 @@ Ubuntu Monitor 是一个自托管的单机监控面板。打开浏览器就能�
 | 磁盘 I/O | 读写速率和累计读写量 | 汇总所选设备，显示最近 5 分钟的变化 |
 | 网络质量 | 四个目标的延迟、24 小时均值和无响应率 | 每 30 秒采样。点目标卡片可隐藏曲线，点 1H、6H、24H 可调整时间范围 |
 
+## 兼容性
+
+面向安装了 Docker Engine 的 64 位 Linux 主机。自动化测试在 GitHub 托管的 Ubuntu 环境验证 amd64 和通过 QEMU 模拟的 arm64。Debian、Fedora、RHEL 等使用相同 Linux 接口的系统也可以尝试，但没有逐一实机验证。仅支持 32 位 ARM 的设备不适用。
+
+容器需要宿主机网络、可读的 `/proc` 和 `/sys` 以及可写数据卷。受限 NAS、容器内嵌套 Docker 或只提供虚拟机的环境可能看不到物理主机。温度、功率取决于传感器驱动和权限。部分网络不允许 ICMP，可关闭 Ping。
+
 ## 一条命令安装
 
-在一台已安装 Docker Engine 的 Linux 主机上运行。支持 amd64 和 arm64。请先确认容器名 `ubuntu-monitor` 和端口 `8091` 尚未使用。已有安装请先看下面的迁移说明。
+在一台已安装 Docker Engine 的 Linux 主机上运行。支持 amd64 和 arm64。请先确认容器名 `linux-monitor` 和端口 `8091` 尚未使用。已有安装请先看下面的迁移说明。
 
 ```bash
-docker run -d --name ubuntu-monitor --restart unless-stopped --network host --read-only --cap-drop ALL --cap-add NET_RAW --security-opt no-new-privileges -v /proc:/host/proc:ro -v /sys:/host/sys:ro -v ubuntu-monitor-data:/data ghcr.io/sy-dev-c/ubuntu-monitor:latest
+docker run -d --name linux-monitor --restart unless-stopped --network host --read-only --cap-drop ALL --cap-add NET_RAW --security-opt no-new-privileges -v /proc:/host/proc:ro -v /sys:/host/sys:ro -v linux-monitor-data:/data ghcr.io/sy-dev-c/linux-monitor:latest
 ```
 
 面板仅监听 [127.0.0.1:8091](http://127.0.0.1:8091/)，没有登录验证。异地访问请使用下方的 SSH 隧道。容器共享主机网络，只读访问主机的 `/proc` 和 `/sys`，并使用 `NET_RAW` 每 30 秒探测下方列出的四个目标。若不希望发送外部 Ping，在镜像名前加入 `-e PING_ENABLED=false`。也可用 `-e PORT=18091` 修改端口。
 
-一行版使用 Docker 命名卷 `ubuntu-monitor-data` 保存数据，磁盘容量显示该卷所在的文件系统。升级时先备份数据并拉取目标版本，再停止和移除旧容器，用原命名卷和相同参数重新创建。旧版 Compose 的 `./data` 不会自动迁入命名卷。要保留旧数据，可将命令中的 `ubuntu-monitor-data:/data` 改成原数据目录的绝对路径加 `:/data`，并确保旧实例已停止。
+一行版使用 Docker 命名卷 `linux-monitor-data` 保存数据，磁盘容量显示该卷所在的文件系统。升级时先备份数据并拉取目标版本，再停止和移除旧容器，用原命名卷和相同参数重新创建。旧版 Compose 的 `./data` 不会自动迁入命名卷。要保留旧数据，可将命令中的 `linux-monitor-data:/data` 改成原数据目录的绝对路径加 `:/data`，并确保旧实例已停止。
+
+从旧版 `ubuntu-monitor` 改名升级时，请继续使用原来的数据目录或原命名卷 `ubuntu-monitor-data`，并在使用同一端口或数据卷前先停止旧实例。旧镜像保留在原地址，后续更新发布到 `linux-monitor`。
 
 ### 镜像版本
 
-- `latest` 跟随稳定版。指定版本可用 `ghcr.io/sy-dev-c/ubuntu-monitor:v1.3.0`。
+- `latest` 跟随稳定版。指定版本可用 `ghcr.io/sy-dev-c/linux-monitor:v1.3.1`。
 - `dev` 跟随主分支上通过测试的构建。镜像内容公开，提交前不要在程序或静态资源中写入隐私信息。
 - GitHub Actions 在托管环境中运行单元测试、两种架构的容器验证和镜像发布。推送 `v主版本.次版本.修订号` 标签时同步更新版本标签与 `latest`。手动运行工作流只检查公开镜像能否匿名拉取并启动。
 
 ## 从源码使用 Compose 部署
 
-在**要监控的 Ubuntu 主机**上操作。需要 Linux 版 Docker Engine、Docker Compose 插件和可用的 `docker compose` 命令。应用使用宿主机网络，并只读挂载 Linux 的 `/proc` 和 `/sys`。Mac 可用于浏览面板，无需在 Mac 上安装或运行采集器。
+在**要监控的 Linux 主机**上操作。需要 Linux 版 Docker Engine、Docker Compose 插件和可用的 `docker compose` 命令。应用使用宿主机网络，并只读挂载 Linux 的 `/proc` 和 `/sys`。Mac 可用于浏览面板，无需在 Mac 上安装或运行采集器。
 
 > 默认监听 `127.0.0.1:8091`。页面、API 和自定义壁纸均无登录验证，建议保留本机监听，通过 SSH 隧道访问。请勿直接将端口开放到公网。
 

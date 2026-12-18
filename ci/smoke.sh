@@ -28,7 +28,7 @@ ready() {
 }
 docker run -d "${flags[@]}" "$image"
 ready 8091
-curl -fsS http://127.0.0.1:8091/ | grep -q 'Ubuntu Monitor'
+curl -fsS http://127.0.0.1:8091/ | grep -q 'Linux Monitor'
 curl -fsS http://127.0.0.1:8091/api/metrics | jq -e '
   .memory.total > 0 and .disk.total > 0 and .activity.processes > 0
   and .cpu != null and .network.rx_total != null and (.recent|length) >= 2'

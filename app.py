@@ -136,7 +136,7 @@ def disk_raw():
 
 
 def net_raw():
-    # Host networking means this namespace sees the real Ubuntu interfaces.
+    # Host networking means this namespace sees the real Linux interfaces.
     for line in Path("/proc/net/dev").read_text().splitlines()[2:]:
         name, data = line.split(":", 1)
         if name.strip() == IFACE:

@@ -704,7 +704,7 @@ body:before {
 }
 
 header h1 {
-  max-width: 10ch;
+  max-width: 16ch;
 }
 .sectionhead:has(h2:only-child) {
   justify-content: flex-start;

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 180" width="200" height="180">
-  <title>Ubuntu Monitor</title>
+  <title>Linux Monitor</title>
   <g fill="#171717" transform="rotate(-35 100 90)">
     <rect x="45" y="50" width="110" height="33" rx="16.5"/>
     <rect x="45" y="97" width="72" height="33" rx="16.5"/>

@@ -12,14 +12,14 @@ verify_index() {
 case "$1" in
   test)
     # Catch outdated installation commands after a repository or owner rename.
-    for readme in README.md README.en.md; do
+    for readme in README.md README.zh-CN.md; do
       example=$(grep '^docker run ' "$readme")
       if [[ "$example" != *" $image:latest" ]]; then
         echo "::error file=$readme::Expected the installation command to use $image:latest"
         exit 1
       fi
     done
-    if [[ "$(grep '^docker run ' README.md)" != "$(grep '^docker run ' README.en.md)" ]]; then
+    if [[ "$(grep '^docker run ' README.md)" != "$(grep '^docker run ' README.zh-CN.md)" ]]; then
       echo "::error::Chinese and English installation commands differ"
       exit 1
     fi

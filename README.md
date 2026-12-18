@@ -1,63 +1,68 @@
-# Linux Monitor
+![Linux Monitor — Self-hosted monitoring in one Docker command](docs/images/cover.jpg)
 
-简体中文 · [English](README.en.md) · [手机界面](docs/images/mobile-zh.png)
+**English** · [简体中文](README.zh-CN.md) · [Mobile view](docs/images/mobile-en.png) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting)
 
-Linux Monitor 是一个自托管的单机监控面板。打开浏览器就能查看主机负载、磁盘读写、网络流量和最近 24 小时的网络延迟。一个 Docker Compose 服务即可运行，后端使用 Python 标准库和 SQLite，前端无需构建。
+[![Latest release](https://img.shields.io/github/v/release/syivi/linux-monitor?style=for-the-badge&color=167d70)](https://github.com/syivi/linux-monitor/releases/latest)
+[![GHCR downloads](https://ghcr-badge.elias.eu.org/shield/syivi/linux-monitor)](https://github.com/users/syivi/packages/container/package/linux-monitor)
+[![Linux amd64 and arm64](https://img.shields.io/badge/Linux-amd64%20%7C%20arm64-4667a4?style=for-the-badge)](https://github.com/users/syivi/packages/container/package/linux-monitor)
+[![MIT license](https://img.shields.io/badge/license-MIT-7350a2?style=for-the-badge)](LICENSE)
 
-![Linux Monitor 中文界面，显示系统概览、网络与磁盘趋势和延迟曲线](docs/images/dashboard-zh.png)
+**Linux Monitor** puts CPU load, memory, disk I/O, network traffic and 24 hours of ping history on one dashboard. It runs in a single Docker container and stores history locally in SQLite.
 
-截图使用示例数据。右上角可切换中英文，浏览器会记住语言选择。图表时间按浏览器所在时区显示。
+## Quick start
 
-## 面板能看到什么
-
-| 区域 | 显示内容 | 如何读数 |
-| --- | --- | --- |
-| 系统概览 | CPU、内存、磁盘使用率、进程数和平均负载 | 每 2 秒采集一次。负载依次为最近 1、5、15 分钟的平均值 |
-| 硬件 | CPU 温度和封装功率 | 取决于内核传感器和读取权限。无法读取时显示 `—` |
-| 网络 | 当前上下行速率、开机以来的累计流量 | 监控一张网卡。最近 5 分钟的曲线按 20 秒取平均 |
-| 磁盘 I/O | 读写速率和累计读写量 | 汇总所选设备，显示最近 5 分钟的变化 |
-| 网络质量 | 四个目标的延迟、24 小时均值和无响应率 | 每 30 秒采样。点目标卡片可隐藏曲线，点 1H、6H、24H 可调整时间范围 |
-
-## 兼容性
-
-面向安装了 Docker Engine 的 64 位 Linux 主机。自动化测试在 GitHub 托管的 Ubuntu 环境验证 amd64 和通过 QEMU 模拟的 arm64。Debian、Fedora、RHEL 等使用相同 Linux 接口的系统也可以尝试，但没有逐一实机验证。仅支持 32 位 ARM 的设备不适用。
-
-容器需要宿主机网络、可读的 `/proc` 和 `/sys` 以及可写数据卷。受限 NAS、容器内嵌套 Docker 或只提供虚拟机的环境可能看不到物理主机。温度、功率取决于传感器驱动和权限。部分网络不允许 ICMP，可关闭 Ping。
-
-## 一条命令安装
-
-在一台已安装 Docker Engine 的 Linux 主机上运行。支持 amd64 和 arm64。请先确认容器名 `linux-monitor` 和端口 `8091` 尚未使用。已有安装请先看下面的迁移说明。
+Run this on the Linux host you want to monitor with Docker Engine installed (amd64 or arm64). No sign-in or source checkout is required. For an existing installation, read the [upgrade notes](#data-backups-and-upgrades) first.
 
 ```bash
 docker run -d --pull=always --name linux-monitor --restart unless-stopped --network host --read-only --cap-drop ALL --cap-add NET_RAW --security-opt no-new-privileges -v /proc:/host/proc:ro -v /sys:/host/sys:ro -v linux-monitor-data:/data ghcr.io/syivi/linux-monitor:latest
 ```
 
-面板仅监听 [127.0.0.1:8091](http://127.0.0.1:8091/)，没有登录验证。异地访问请使用下方的 SSH 隧道。容器共享主机网络，只读访问主机的 `/proc` 和 `/sys`，并使用 `NET_RAW` 每 30 秒探测下方列出的四个目标。若不希望发送外部 Ping，在镜像名前加入 `-e PING_ENABLED=false`。也可用 `-e PORT=18091` 修改端口。
+Open [http://127.0.0.1:8091](http://127.0.0.1:8091/) on the host. The dashboard binds to loopback and has no login. Use an [SSH tunnel](#view-the-dashboard-remotely) to view it remotely. To change the port, insert `-e PORT=18091` before the image name.
 
-一行版使用 Docker 命名卷 `linux-monitor-data` 保存数据，磁盘容量显示该卷所在的文件系统。升级时先备份数据并拉取目标版本，再停止和移除旧容器，用原命名卷和相同参数重新创建。旧版 Compose 的 `./data` 不会自动迁入命名卷。要保留旧数据，可将命令中的 `linux-monitor-data:/data` 改成原数据目录的绝对路径加 `:/data`，并确保旧实例已停止。
+The container shares the host network, mounts `/proc` and `/sys` read-only and uses `NET_RAW` to ping `1.1.1.1`, `8.8.8.8`, `google.com` and `bilibili.com` every 30 seconds. To disable external probes, insert `-e PING_ENABLED=false` before the image name.
 
-从旧版 `ubuntu-monitor` 改名升级时，请继续使用原来的数据目录或原命名卷 `ubuntu-monitor-data`，并在使用同一端口或数据卷前先停止旧实例。旧镜像位于 `ghcr.io/syivi/ubuntu-monitor`，后续更新发布到 `ghcr.io/syivi/linux-monitor`。
+## Dashboard
 
-### 镜像版本
+![Linux Monitor in English showing system resources, traffic, disk activity and latency](docs/images/dashboard-en.png)
 
-- `latest` 跟随稳定版。指定版本可用 `ghcr.io/syivi/linux-monitor:v1.3.2`。
-- `dev` 跟随主分支上通过测试的构建。镜像内容公开，提交前不要在程序或静态资源中写入隐私信息。
-- GitHub Actions 在托管环境中运行单元测试、两种架构的容器验证和镜像发布。推送 `v主版本.次版本.修订号` 标签时同步更新版本标签与 `latest`。手动运行工作流只检查公开镜像能否匿名拉取并启动。
+The screenshots use sample data. Switch languages in the top right. Your browser remembers the selection and displays chart times in its local time zone.
 
-## 从源码使用 Compose 部署
+## Reading the dashboard
 
-在**要监控的 Linux 主机**上操作。需要 Linux 版 Docker Engine、Docker Compose 插件和可用的 `docker compose` 命令。应用使用宿主机网络，并只读挂载 Linux 的 `/proc` 和 `/sys`。Mac 可用于浏览面板，无需在 Mac 上安装或运行采集器。
+| Panel | Measurements | Details |
+| --- | --- | --- |
+| System overview | CPU, memory, filesystem usage, process count and load | Samples every 2 seconds. Load averages cover 1, 5 and 15 minutes |
+| Hardware | CPU temperature and package power | Availability depends on sensors and permissions. A dash means no reading |
+| Network activity | Current rates and traffic since boot | Tracks one interface. The five-minute chart uses 20-second averages |
+| Disk I/O | Read and write rates and cumulative totals | Combines selected devices and plots the last five minutes |
+| Network quality | Latency, 24-hour average and no-response rate for four targets | Samples every 30 seconds. Select a card to toggle its line, or choose 1H, 6H or 24H to adjust the chart |
 
-> 默认监听 `127.0.0.1:8091`。页面、API 和自定义壁纸均无登录验证，建议保留本机监听，通过 SSH 隧道访问。请勿直接将端口开放到公网。
+## Compatibility
 
-1. 将仓库克隆或解压到一个**新的目录**，进入包含 `compose.yaml` 的项目根目录。已有安装请看下方的升级说明。
-2. 将 [配置模板](.env.example) 复制为 `.env`，按需编辑。默认会向 `1.1.1.1`、`8.8.8.8`、`google.com` 和 `bilibili.com` 发起 IPv4 Ping。要禁止这些外部探测，在首次启动前设置 `PING_ENABLED=false`。
+Designed for 64-bit Linux hosts with Docker Engine. GitHub-hosted Ubuntu runners check native amd64 and emulated arm64 using QEMU. Debian, Fedora and RHEL expose the same Linux interfaces but have not been individually verified. There is no 32-bit ARM image.
+
+The container needs host networking, readable `/proc` and `/sys` mounts and a writable data volume. Restricted NAS platforms, nested containers and VM-based engines may hide the physical host. CPU temperature and power depend on drivers and permissions. Disable ping if the network blocks ICMP.
+
+### Image versions
+
+- `latest` tracks stable releases. Pin a version with `ghcr.io/syivi/linux-monitor:v1.3.2`.
+- `dev` tracks tested builds on the main branch. Published images expose the application code and static assets. Keep private information out of those files.
+- GitHub-hosted Actions run unit tests and container checks for both architectures before publishing. Pushing a `vMAJOR.MINOR.PATCH` tag updates the versioned tag and `latest`. A manual workflow run only checks anonymous pulls and startup of the public image.
+
+## Build from source with Compose
+
+Run the service **on the Linux host you want to monitor**. Install Docker Engine for Linux with the Docker Compose plugin and confirm that `docker compose` is available. The service uses host networking and read-only mounts of the host's Linux `/proc` and `/sys`. A Mac can view the dashboard in a browser without running the collector.
+
+> The default listener is `127.0.0.1:8091`. The dashboard, API and custom wallpaper have no built-in authentication. Keep the loopback binding and use SSH forwarding for remote access. Do not expose the port directly to the internet.
+
+1. Clone or extract the project into a **new directory** and enter the folder containing `compose.yaml`. For an existing installation, see the upgrade notes below.
+2. Copy the [configuration template](.env.example) to `.env` and edit it as needed. By default, the host sends IPv4 pings to `1.1.1.1`, `8.8.8.8`, `google.com` and `bilibili.com`. To prevent these outbound probes, set `PING_ENABLED=false` before the first start.
 
    ```bash
    cp -n .env.example .env
    ```
 
-3. 让 Docker 自动创建 `data/` 和 `disk-probe/`。用普通账户提前创建只允许目录所有者写入的 `data/`，可能导致 SQLite 无法建库。
+3. Let Docker create `data/` and `disk-probe/`. If you create `data/` yourself and only your account can write to it, SQLite may fail to open the database.
 
    ```bash
    docker compose config -q
@@ -66,65 +71,73 @@ docker run -d --pull=always --name linux-monitor --restart unless-stopped --netw
    curl -fsS http://127.0.0.1:8091/health
    ```
 
-当健康检查返回 `ok` 后，在主机浏览器打开 [本机面板](http://127.0.0.1:8091/)。CPU 使用率和速率需要两次采样，第一次打开时等待数秒即可。更改了监听地址或端口时，记得同步调整访问地址。
+When the health check returns `ok`, open the [local dashboard](http://127.0.0.1:8091/) on the host. CPU usage and rates need two samples. Allow a few seconds for the initial readings. Adjust the URLs if you changed the address or port.
 
-### 从其他电脑查看
+### View the dashboard remotely
 
-在查看端把 `user@server` 换成自己的 SSH 用户和主机，建立隧道后保持终端开启。
+On the viewing computer, replace `user@server` with your SSH login and host. Keep the terminal open while viewing the dashboard.
 
 ```bash
 ssh -N -L 127.0.0.1:18091:127.0.0.1:8091 user@server
 ```
 
-打开 [http://127.0.0.1:18091/](http://127.0.0.1:18091/)。关闭隧道只会结束这条访问连接，主机仍继续采集。
+Open [http://127.0.0.1:18091/](http://127.0.0.1:18091/). Closing the tunnel ends the forwarding session. The host continues collecting metrics.
 
-## 配置
+## Configuration
 
-修改 `.env` 后执行 `docker compose up -d` 让容器应用新配置。单独执行 `restart` 不会重新载入环境变量。
+After editing `.env`, run `docker compose up -d` to apply changes. A simple `restart` keeps the existing container environment.
 
-| 变量 | 默认值 | 说明 |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `BIND_IP` | `127.0.0.1` | 监听的本机 IPv4 地址。改成内网地址后，能连到该端口的设备都可查看面板 |
-| `PORT` | `8091` | 主机上的空闲 TCP 端口 |
-| `NET_INTERFACE` | 留空 | 启动时选择路由度量值最低的有效 IPv4 默认路由网卡。可填 `enp3s0` 等具体名称 |
-| `DOWNLOAD_MBPS` | `0` | 下行带宽，单位 Mbps。大于零时 API 返回下载利用率 |
-| `UPLOAD_MBPS` | `0` | 上行带宽，单位 Mbps。大于零时 API 返回上传利用率 |
-| `DISK_DEVICES` | 留空 | 自动识别常见整盘设备。可填 `nvme0n1,sda`，不带 `/dev/`，避免同时统计整盘和它的分区 |
-| `PING_ENABLED` | `true` | 设为 `false` 会停止外部 Ping、隐藏网络质量区，并保留已有数据库 |
+| `BIND_IP` | `127.0.0.1` | Local IPv4 address. If you bind to a LAN address, anyone who can reach the port can view the dashboard |
+| `PORT` | `8091` | An unused TCP port on the host |
+| `NET_INTERFACE` | Empty | Selects the active IPv4 default route with the lowest metric at startup. Set a name such as `enp3s0` to override |
+| `DOWNLOAD_MBPS` | `0` | Downstream capacity in Mbps. Positive values enable a download utilization percentage in the API |
+| `UPLOAD_MBPS` | `0` | Upstream capacity in Mbps. Positive values enable an upload utilization percentage in the API |
+| `DISK_DEVICES` | Empty | Auto-detects common whole disks. For a specific list, use names such as `nvme0n1,sda` without `/dev/`. Avoid counting a disk together with its partitions |
+| `PING_ENABLED` | `true` | Set to `false` to stop outbound pings and hide the network quality panel. Existing history stays on disk |
 
-用 `ip -br link` 和 `ip -4 route show default` 核对网卡，用 `lsblk -o NAME,TYPE,SIZE,MOUNTPOINTS` 核对磁盘。没有 IPv4 默认路由或使用多网卡、VPN 时，建议手动指定网卡。
+Check interfaces with `ip -br link` and `ip -4 route show default`. Use `lsblk -o NAME,TYPE,SIZE,MOUNTPOINTS` to identify disks. Choose the interface explicitly for hosts with a VPN, multiple routes or no IPv4 default route.
 
-**磁盘容量和读写量是独立的。** 容量卡片显示 `disk-probe/` 所在文件系统。要监控其他挂载点的容量，可将 Compose 中 `./disk-probe:/host/disk:ro` 的左侧改为目标文件系统中的专用空目录。`DISK_DEVICES` 只影响 I/O 统计。
+**Filesystem capacity and I/O use separate inputs.** The disk usage card reports the filesystem containing `disk-probe/`. To measure another filesystem, change the host side of `./disk-probe:/host/disk:ro` in Compose to a dedicated empty directory on that filesystem. The `DISK_DEVICES` setting controls I/O only.
 
-## 数据、备份与升级
+## Data, backups and upgrades
 
-| 路径 | 内容 |
+The named Docker volume `linux-monitor-data` holds application data. Disk usage reflects the filesystem containing this volume. To upgrade, back up your data and pull the desired version, then stop and remove the old container and recreate it with the same volume and options. Compose data from `./data` does not migrate automatically. To reuse it, stop the original instance and replace `linux-monitor-data:/data` with the absolute path to the original data directory followed by `:/data`.
+
+When migrating from `ubuntu-monitor`, keep the original bind mount or named volume `ubuntu-monitor-data`. Stop the original instance before sharing its port or storage. Legacy images are available at `ghcr.io/syivi/ubuntu-monitor`. New releases use `ghcr.io/syivi/linux-monitor`.
+
+| Path | Contents |
 | --- | --- |
-| `.env` | 这台主机的配置 |
-| `data/ping.sqlite3` | 最近 24 小时的 Ping 记录。启用探测时清理过期数据 |
-| `data/boot-traffic.sqlite3` | 当前开机周期和所选网卡的流量计数。主机重启或更换网卡后重新计算 |
-| `data/background.jpg` | 可选的自定义 JPEG 壁纸。默认使用本地渐变背景 |
+| `.env` | Configuration for this host |
+| `data/ping.sqlite3` | The last 24 hours of latency samples. Expired rows are pruned while probes are enabled |
+| `data/boot-traffic.sqlite3` | Counters for the current boot and interface. Rebooting the host or changing the interface starts a new count |
+| `data/background.jpg` | Optional JPEG wallpaper. The default background is a local CSS gradient |
 
-上述文件已从 Git 和 Docker 构建上下文中排除。实时曲线保存在内存中，容器重启后会重新积累。壁纸可在首次部署后放入 `data/`，确保容器可读，换图后可强制刷新浏览器缓存。任何能访问面板的人也能访问壁纸。
+Git and the Docker build context exclude these files. The short-term charts live in memory and refill after a container restart. To add a wallpaper after installation, place a readable JPEG at the path above. Refresh the browser cache after replacing it. Everyone with dashboard access can also retrieve that image.
 
-升级前先停止采集，将 `.env` 和整个 `data/` 复制到仓库以外的私有备份位置，包括 SQLite 的辅助文件。替换源码时保留原配置和数据，随后再次运行 `docker compose up -d --build --wait`，并核对健康状态及历史曲线。
+Before upgrading, stop the collector and copy `.env` and the entire `data/` directory, including SQLite sidecar files, to private storage outside the repository. Preserve the configuration and data while replacing the source files. Run `docker compose up -d --build --wait` and check the health endpoint and history.
 
-**从旧版迁移**时，先确认原有的监听地址和网卡设置。旧版 `.env` 中的显式值会覆盖新默认值。新版由 Compose 自动命名容器。先确认旧实例已停止并释放端口，避免两个实例同时写入同一数据目录。
+**Migrating an older installation** requires checking the previous bind address and interface. Explicit values in an existing `.env` override the new defaults. Compose now assigns the container name. Stop the old instance and confirm that the port is free before starting the replacement. Avoid simultaneous writers to the same data directory.
 
-## 排查问题
+## Troubleshooting
 
-| 现象 | 优先检查 |
+| Symptom | What to check |
 | --- | --- |
-| 容器启动失败 | 查看 `docker compose logs --tail=60 monitor`。确认端口空闲、监听地址属于本机 |
-| SQLite 无法打开 | 检查 `data/` 及数据库的所有者和写权限。全新安装时可移走预建的空目录，让 Docker 创建。已有数据先备份，避免直接删除或全局放宽权限 |
-| 网络速率始终为 `—` | 确认 `NET_INTERFACE` 与主机上的实际网卡名称一致 |
-| 温度或功率为 `—` | 需要可读的 CPU 温度传感器或 Intel RAPL 封装能耗计数器。无需为此启用特权容器 |
-| Ping 有断线 | 无响应或缺样都会出现断线。检查 DNS、网络和 ICMP 策略。容器使用 `NET_RAW` 发起探测 |
+| Container fails to start | Read `docker compose logs --tail=60 monitor`. Check that the address belongs to the host and the port is free |
+| SQLite cannot open its database | Check ownership and write access for `data/` and its files. On a fresh install, move an empty pre-created directory aside and let Docker create it. Back up existing data before changing permissions |
+| Network rates stay blank | Match `NET_INTERFACE` to the interface name on the host |
+| Temperature or power shows a dash | CPU sensors and Intel RAPL package energy counters must be readable. Keep the container unprivileged if readings are unavailable |
+| Gaps in the latency chart | Missing samples and unanswered probes both produce gaps. Check DNS, connectivity and ICMP policy. The container uses `NET_RAW` for probes |
 
-## 接口与测试
+## API and tests
 
-- `GET /health` 在最近 15 秒内收到系统采样时返回 HTTP 200，否则返回 503。它不检查外部网络是否可达。
-- `GET /api/metrics` 返回最新系统指标及最近 5 分钟的速率样本。速率单位为字节每秒。
-- `GET /api/ping` 返回按目标分组的时间戳和毫秒延迟。时间戳为 Unix 秒，`null` 表示该次没有收到有效回复。
+- `GET /health` returns HTTP 200 if the collector has sampled the system in the last 15 seconds and 503 otherwise. It does not check external reachability.
+- `GET /api/metrics` returns the most recent system metrics and five minutes of rate samples. Rates are in bytes per second.
+- `GET /api/ping` returns timestamps in Unix seconds and latency in milliseconds, grouped by target. A value of `null` indicates no valid response.
 
-开发时可在项目根目录用 Python 3.12 执行 `python3 -m unittest discover -s tests -v`。测试使用临时文件，不需要访问外部网络。
+For development, run `python3 -m unittest discover -s tests -v` from the project root with Python 3.12. The tests use temporary files and require no external network access.
+
+## License
+
+[MIT](LICENSE) © 2026 syivi.

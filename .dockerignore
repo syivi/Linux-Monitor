@@ -1,6 +1,7 @@
 # Only the application and its static assets belong in the build context.
 **
 !Dockerfile
+!LICENSE
 !app.py
 !static/
 !static/index.html

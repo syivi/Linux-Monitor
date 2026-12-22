@@ -21,6 +21,8 @@ docker run -d --pull=always --name linux-monitor --restart unless-stopped --netw
 
 容器共享主机网络，只读挂载 `/proc` 和 `/sys`，使用 `NET_RAW` 每 30 秒向 `1.1.1.1`、`8.8.8.8`、`google.com` 和 `bilibili.com` 发送 Ping。要关闭外部探测，在镜像名前加入 `-e PING_ENABLED=false`。
 
+**需要接入 Lite 面板？** 同一个镜像支持[开启只读 API](docs/lite.zh-CN.md)。设置密钥摘要后生效。上面的普通安装命令无需密钥。
+
 ## 界面预览
 
 ![Linux Monitor 中文界面，显示系统概览、网络与磁盘趋势和延迟曲线](docs/images/dashboard-zh.png)
@@ -53,7 +55,7 @@ docker run -d --pull=always --name linux-monitor --restart unless-stopped --netw
 
 在**要监控的 Linux 主机**上操作。需要 Linux 版 Docker Engine、Docker Compose 插件和可用的 `docker compose` 命令。应用使用宿主机网络，并只读挂载 Linux 的 `/proc` 和 `/sys`。Mac 可用于浏览面板，无需在 Mac 上安装或运行采集器。
 
-> 默认监听 `127.0.0.1:8091`。页面、API 和自定义壁纸均无登录验证，建议保留本机监听，通过 SSH 隧道访问。请勿直接将端口开放到公网。
+> 默认监听 `127.0.0.1:8091`。能连接此端口的人都能查看页面和壁纸。未开启 Lite 时，原有两个 JSON 接口也无需密钥。建议保留本机监听，通过 SSH 隧道访问。请勿直接将端口开放到公网。
 
 1. 将仓库克隆或解压到一个**新的目录**，进入包含 `compose.yaml` 的项目根目录。已有安装请看下方的升级说明。
 2. 将 [配置模板](.env.example) 复制为 `.env`，按需编辑。默认会向 `1.1.1.1`、`8.8.8.8`、`google.com` 和 `bilibili.com` 发起 IPv4 Ping。要禁止这些外部探测，在首次启动前设置 `PING_ENABLED=false`。
@@ -95,6 +97,8 @@ ssh -N -L 127.0.0.1:18091:127.0.0.1:8091 user@server
 | `DOWNLOAD_MBPS` | `0` | 下行带宽，单位 Mbps。大于零时 API 返回下载利用率 |
 | `UPLOAD_MBPS` | `0` | 上行带宽，单位 Mbps。大于零时 API 返回上传利用率 |
 | `DISK_DEVICES` | 留空 | 自动识别常见整盘设备。可填 `nvme0n1,sda`，不带 `/dev/`，避免同时统计整盘和它的分区 |
+| `MONITOR_READ_API_KEY_SHA256` | 空 | 配置 64 位小写十六进制 SHA-256 摘要后，启用 Lite 并保护所有 `/api/` 路径。[配置说明](docs/lite.zh-CN.md) |
+| `MONITOR_NODE_NAME` | `Linux Monitor` | Lite 中显示的节点名称 |
 | `PING_ENABLED` | `true` | 设为 `false` 会停止外部 Ping、隐藏网络质量区，并保留已有数据库 |
 
 用 `ip -br link` 和 `ip -4 route show default` 核对网卡，用 `lsblk -o NAME,TYPE,SIZE,MOUNTPOINTS` 核对磁盘。没有 IPv4 默认路由或使用多网卡、VPN 时，建议手动指定网卡。
@@ -112,6 +116,7 @@ ssh -N -L 127.0.0.1:18091:127.0.0.1:8091 user@server
 | `.env` | 这台主机的配置 |
 | `data/ping.sqlite3` | 最近 24 小时的 Ping 记录。启用探测时清理过期数据 |
 | `data/boot-traffic.sqlite3` | 当前开机周期和所选网卡的流量计数。主机重启或更换网卡后重新计算 |
+| `data/lite-node-id` | 首次启用 Lite 时生成的节点 UUID。恢复同一节点时请保留 |
 | `data/background.jpg` | 可选的自定义 JPEG 壁纸。默认使用本地渐变背景 |
 
 上述文件已从 Git 和 Docker 构建上下文中排除。实时曲线保存在内存中，容器重启后会重新积累。壁纸可在首次部署后放入 `data/`，确保容器可读，换图后可强制刷新浏览器缓存。任何能访问面板的人也能访问壁纸。
@@ -131,6 +136,8 @@ ssh -N -L 127.0.0.1:18091:127.0.0.1:8091 user@server
 | Ping 有断线 | 无响应或缺样都会出现断线。检查 DNS、网络和 ICMP 策略。容器使用 `NET_RAW` 发起探测 |
 
 ## 接口与测试
+
+启用 Lite 后，下列两个 JSON 接口都需要密钥。[HTTP、WebSocket 和 JSON-RPC 接入文档](docs/lite.zh-CN.md)提供示例与请求限制。
 
 - `GET /health` 在最近 15 秒内收到系统采样时返回 HTTP 200，否则返回 503。它不检查外部网络是否可达。
 - `GET /api/metrics` 返回最新系统指标及最近 5 分钟的速率样本。速率单位为字节每秒。

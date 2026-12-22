@@ -13,6 +13,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+# Keep the original CLI, but import the collector under one canonical module
+# name so the HTTP adapters and sampling threads share the same state.
+if __name__ == "__main__":
+    from monitor_api.__main__ import main
+
+    raise SystemExit(main())
+
+
 BASE = Path(__file__).resolve().parent
 DATA = Path(os.getenv("DATA_DIR", "/data"))
 PROC = Path(os.getenv("PROC_DIR", "/host/proc"))
@@ -492,7 +500,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(b"Internal server error", "text/plain", 500)
 
 
-def main():
+def prepare_data():
     DATA.mkdir(parents=True, exist_ok=True)
     if not os.access(DATA, os.W_OK | os.X_OK):
         raise SystemExit(
@@ -505,13 +513,13 @@ def main():
         logging.warning(
             "No default IPv4 route. Set NET_INTERFACE to enable network monitoring."
         )
+
+
+def serve(server, *extra_workers):
     threading.Thread(target=metric_worker, daemon=True).start()
     if PING_ENABLED:
         threading.Thread(target=ping_worker, daemon=True).start()
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    for worker in extra_workers:
+        threading.Thread(target=worker, daemon=True).start()
     logging.info("Listening on %s:%s, monitoring %s", HOST, PORT, IFACE)
     server.serve_forever()
-
-
-if __name__ == "__main__":
-    main()

@@ -25,6 +25,7 @@ case "$1" in
     fi
     python3 -B -m unittest discover -s tests -v
     node --check static/app.js
+    node --check monitor_api/view.js
     docker compose --env-file .env.example config -q
     for arch in amd64 arm64; do
       docker buildx build --platform "linux/$arch" --load -t "monitor-test:$arch" .

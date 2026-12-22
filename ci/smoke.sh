@@ -32,7 +32,7 @@ curl -fsS http://127.0.0.1:8091/ | grep -q 'Linux Monitor'
 curl -fsS http://127.0.0.1:8091/api/metrics | jq -e '
   .memory.total > 0 and .disk.total > 0 and .activity.processes > 0
   and .cpu != null and .network.rx_total != null and (.recent|length) >= 2'
-for path in /.env /app.py /data/ping.sqlite3; do
+for path in /.env /app.py /data/ping.sqlite3 /api/nodes /api/clients /api/rpc2; do
   [[ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8091$path")" == 404 ]]
 done
 for _ in {1..20}; do
@@ -48,4 +48,35 @@ docker run -d "${flags[@]}" -e PING_ENABLED=false -e PORT=18091 "$image"
 ready 18091
 curl -fsS http://127.0.0.1:18091/api/ping | jq -e '.enabled == false and .series == {}'
 docker exec "$name" python -c "import sqlite3; assert sqlite3.connect('file:/data/ping.sqlite3?mode=ro',uri=True).execute('SELECT COUNT(*) FROM ping').fetchone()[0] >= 4"
-echo "Verified $arch health, metrics, HTTP routes, port override, ping switch and persistent data."
+# Reuse the test volume in Lite mode. Use a throwaway key on this runner only.
+docker rm -f "$name" >/dev/null
+key=$(openssl rand -hex 32)
+digest=$(printf '%s' "$key" | sha256sum | cut -d' ' -f1)
+base=http://127.0.0.1:19091
+auth="Authorization: Bearer $key"
+start_lite() {
+  docker run -d "${flags[@]}" -e PORT=19091 -e PING_ENABLED=false \
+    -e MONITOR_NODE_NAME=ci-node -e MONITOR_READ_API_KEY_SHA256="$digest" "$image"
+  for _ in {1..45}; do
+    if curl -fs "$base/health" >/dev/null; then return; fi
+    sleep 1
+  done
+  return 1
+}
+start_lite
+html=$(curl -fsS --compressed "$base/")
+[[ "$html" == *'data-rendered'* && "$html" == *'id="quality" hidden'* ]]
+[[ "$html" != *"$key"* && "$html" != *"$digest"* ]]
+for path in /api/metrics /api/ping /api/clients /api/rpc2; do
+  [[ "$(curl -sS -o /dev/null -w '%{http_code}' "$base$path")" == 401 ]]
+done
+curl -fsS -H "$auth" "$base/api/ping" | jq -e '.enabled == false and .series == {}'
+curl -fsS -H "X-API-Key: $key" "$base/api/metrics" | jq -e '.memory.total > 0'
+node=$(curl -fsS -H "$auth" "$base/api/nodes" | jq -er '.data[0] | select(.name == "ci-node") | .uuid')
+curl -fsS -H "$auth" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","method":"common:getNodesLatestStatus","id":1}' \
+  "$base/api/rpc2" | jq -e --arg id "$node" '.result[$id].online == true'
+docker rm -f "$name" >/dev/null
+start_lite
+curl -fsS -H "$auth" "$base/api/nodes" | jq -e --arg id "$node" '.data[0].uuid == $id'
+echo "Verified $arch dashboard, ping switch, persistent data, authenticated Lite API and stable node ID."

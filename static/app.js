@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id),
     $(id).textContent = v;
   },
   colors = ["#60a5fa", "#45e5b0", "#fbbf6b", "#f08ab5"];
+const renderedView = document.documentElement.hasAttribute("data-rendered");
 const names = ["1.1.1.1", "8.8.8.8", "google.com", "bilibili.com"];
 const enabled = new Set(names);
 let data = null,
@@ -589,6 +590,7 @@ plot.addEventListener("pointerdown", hover);
 plot.addEventListener("pointerleave", () => (tip.hidden = true));
 window.addEventListener("resize", () => {
   draw();
+  if (renderedView) return;
   spark("ioChart", io, [colors[0], colors[3]]);
   spark("netChart", net, [colors[1], "#c4a0ff"]);
 });
@@ -603,7 +605,9 @@ function applyLanguage() {
   document
     .querySelectorAll("[data-i18n-aria]")
     .forEach((el) => el.setAttribute("aria-label", tr(el.dataset.i18nAria)));
-  if (latestMetrics) {
+  if (renderedView) {
+    updateRenderedLabels();
+  } else if (latestMetrics) {
     status(Date.now() / 1000 - latestMetrics.ts < 15);
     renderMetrics(latestMetrics);
   } else {
@@ -626,5 +630,9 @@ $("langToggle").addEventListener("click", () => {
   applyLanguage();
 });
 applyLanguage();
-metrics();
-history();
+if (renderedView) {
+  startRenderedView();
+} else {
+  metrics();
+  history();
+}

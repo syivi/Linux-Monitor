@@ -11,6 +11,8 @@ services:
       UPLOAD_MBPS: ${UPLOAD_MBPS:-0}
       DISK_DEVICES: ${DISK_DEVICES:-}
       DISK_PATH: /host/disk
+      MONITOR_READ_API_KEY_SHA256: "${MONITOR_READ_API_KEY_SHA256:-}"
+      MONITOR_NODE_NAME: "${MONITOR_NODE_NAME:-Linux Monitor}"
       PING_ENABLED: "${PING_ENABLED:-true}"
     volumes:
       - ./data:/data

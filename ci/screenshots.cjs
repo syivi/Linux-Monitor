@@ -1,3 +1,4 @@
+const { execFileSync } = require('node:child_process');
 const { chromium } = require('playwright');
 const fs=require('node:fs'), assert=require('node:assert/strict'), path=require('node:path');
 const root=path.resolve(__dirname, '..');
@@ -26,6 +27,21 @@ function latency(){
  });
  });
  return {end,start:end-86400,interval:30,enabled:true,series}
+}
+// Render the real Lite templates from the same synthetic dashboard data.
+function liteFixtures(){
+ const sample=metrics();
+ return JSON.parse(execFileSync('python3',['-B','-c',`
+import app, json, sys
+from monitor_api import page
+sample, history = json.load(sys.stdin)
+html = page.render(sample).decode()
+sample['cpu'] = 44.2
+refresh = page.render(sample).decode()
+svg = page.latency(history).decode()
+app.PING_ENABLED = False
+print(json.dumps([html, refresh, svg, page.render(sample).decode()]))
+`], {cwd:root, input: JSON.stringify([sample,latency()]), encoding:'utf8', maxBuffer:4*1024*1024}));
 }
 (async()=>{
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking','--disable-sync','--no-first-run']});
@@ -68,6 +84,41 @@ try{
  await page.locator('#pingChart').hover();await page.waitForSelector('#tip:not([hidden])');
  offline=true;await open();await page.waitForSelector('#quality[hidden]',{state:'attached'});
  await page.locator('#langToggle').click();assert.equal(await page.locator('#quality').isVisible(),false);
- assert.deepEqual(errors,[]);console.log('OK: languages, persistence, chart controls, tooltip, probes off, no external requests.');
+ assert.deepEqual(errors,[]);
+ await page.close();
+ const lite=await ctx.newPage();
+ lite.setDefaultTimeout(15000);
+ const [first,refresh,svg,disabled]=liteFixtures();
+ let count=0, ping=true;
+ lite.on('pageerror',e=>errors.push(e.message));
+ lite.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ await lite.route('**/*',async route=>{
+   const url=new URL(route.request().url()), p=url.pathname;
+   if(url.origin==='http://monitor.test'){
+     if(p==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:ping?(count++===0?first:refresh):disabled});
+     if(p==='/latency.svg'&&ping)return route.fulfill({contentType:'image/svg+xml',body:svg});
+     if(p==='/view.js')return route.fulfill({path:root+'/monitor_api/view.js'});
+     if(['/app.js','/style.css','/logo.svg'].includes(p))return route.fulfill({path:root+'/static'+p});
+   }
+   errors.push(url.pathname);
+   return route.abort();
+ });
+ await lite.goto('http://monitor.test/');
+ await lite.waitForSelector('#netChart svg');
+ await lite.waitForFunction(()=>document.querySelector('#historyNote').textContent.includes('2880'));
+ await lite.waitForFunction(()=>document.querySelector('#cpu').textContent==='44.2%');
+ assert.equal(await lite.locator('#rx').textContent()!=='—',true);
+ assert.equal(await lite.locator('#tx').textContent()!=='—',true);
+ await lite.locator('#langToggle').click();
+ assert.equal(await lite.locator('html').getAttribute('lang'),'en');
+ await lite.setViewportSize({width:390,height:960});
+ await lite.locator('[data-hours="6"]').click();
+ assert.equal(await lite.locator('#ranges .active').textContent(),'6H');
+ assert.equal(await lite.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
+ ping=false;
+ await lite.reload();
+ assert.equal(await lite.locator('#quality').isVisible(),false);
+ assert.deepEqual(errors,[]);
+ console.log('Verified both dashboards, chart controls, languages and Lite refresh without API access.');
 }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

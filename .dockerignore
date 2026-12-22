@@ -8,3 +8,10 @@
 !static/app.js
 !static/style.css
 !static/logo.svg
+!monitor_api/
+!monitor_api/__init__.py
+!monitor_api/__main__.py
+!monitor_api/lite.py
+!monitor_api/page.py
+!monitor_api/socket_api.py
+!monitor_api/view.js

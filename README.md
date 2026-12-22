@@ -21,6 +21,8 @@ Open [http://127.0.0.1:8091](http://127.0.0.1:8091/) on the host. The dashboard 
 
 The container shares the host network, mounts `/proc` and `/sys` read-only and uses `NET_RAW` to ping `1.1.1.1`, `8.8.8.8`, `google.com` and `bilibili.com` every 30 seconds. To disable external probes, insert `-e PING_ENABLED=false` before the image name.
 
+**Want to connect Lite?** [Enable the read-only API](docs/lite.md) with a key digest. The same image serves both modes. No key is required for the quick start above.
+
 ## Dashboard
 
 ![Linux Monitor in English showing system resources, traffic, disk activity and latency](docs/images/dashboard-en.png)
@@ -53,7 +55,7 @@ The container needs host networking, readable `/proc` and `/sys` mounts and a wr
 
 Run the service **on the Linux host you want to monitor**. Install Docker Engine for Linux with the Docker Compose plugin and confirm that `docker compose` is available. The service uses host networking and read-only mounts of the host's Linux `/proc` and `/sys`. A Mac can view the dashboard in a browser without running the collector.
 
-> The default listener is `127.0.0.1:8091`. The dashboard, API and custom wallpaper have no built-in authentication. Keep the loopback binding and use SSH forwarding for remote access. Do not expose the port directly to the internet.
+> The default listener is `127.0.0.1:8091`. The dashboard and wallpaper are visible to anyone who can reach the listener. The two original JSON routes are public until you enable Lite. Keep the loopback binding and use SSH forwarding for remote access. Do not expose the port directly to the internet.
 
 1. Clone or extract the project into a **new directory** and enter the folder containing `compose.yaml`. For an existing installation, see the upgrade notes below.
 2. Copy the [configuration template](.env.example) to `.env` and edit it as needed. By default, the host sends IPv4 pings to `1.1.1.1`, `8.8.8.8`, `google.com` and `bilibili.com`. To prevent these outbound probes, set `PING_ENABLED=false` before the first start.
@@ -95,6 +97,8 @@ After editing `.env`, run `docker compose up -d` to apply changes. A simple `res
 | `DOWNLOAD_MBPS` | `0` | Downstream capacity in Mbps. Positive values enable a download utilization percentage in the API |
 | `UPLOAD_MBPS` | `0` | Upstream capacity in Mbps. Positive values enable an upload utilization percentage in the API |
 | `DISK_DEVICES` | Empty | Auto-detects common whole disks. For a specific list, use names such as `nvme0n1,sda` without `/dev/`. Avoid counting a disk together with its partitions |
+| `MONITOR_READ_API_KEY_SHA256` | Empty | A 64-digit lowercase SHA-256 hex digest enables Lite and protects every `/api/` route. [Setup](docs/lite.md) |
+| `MONITOR_NODE_NAME` | `Linux Monitor` | Display name in Lite |
 | `PING_ENABLED` | `true` | Set to `false` to stop outbound pings and hide the network quality panel. Existing history stays on disk |
 
 Check interfaces with `ip -br link` and `ip -4 route show default`. Use `lsblk -o NAME,TYPE,SIZE,MOUNTPOINTS` to identify disks. Choose the interface explicitly for hosts with a VPN, multiple routes or no IPv4 default route.
@@ -112,6 +116,7 @@ When migrating from `ubuntu-monitor`, keep the original bind mount or named volu
 | `.env` | Configuration for this host |
 | `data/ping.sqlite3` | The last 24 hours of latency samples. Expired rows are pruned while probes are enabled |
 | `data/boot-traffic.sqlite3` | Counters for the current boot and interface. Rebooting the host or changing the interface starts a new count |
+| `data/lite-node-id` | Created on first Lite start. Preserve this UUID when restoring the same node |
 | `data/background.jpg` | Optional JPEG wallpaper. The default background is a local CSS gradient |
 
 Git and the Docker build context exclude these files. The short-term charts live in memory and refill after a container restart. To add a wallpaper after installation, place a readable JPEG at the path above. Refresh the browser cache after replacing it. Everyone with dashboard access can also retrieve that image.
@@ -131,6 +136,8 @@ Before upgrading, stop the collector and copy `.env` and the entire `data/` dire
 | Gaps in the latency chart | Missing samples and unanswered probes both produce gaps. Check DNS, connectivity and ICMP policy. The container uses `NET_RAW` for probes |
 
 ## API and tests
+
+Both JSON routes below require a key in Lite mode. See the [HTTP, WebSocket and JSON-RPC reference](docs/lite.md) for examples and limits.
 
 - `GET /health` returns HTTP 200 if the collector has sampled the system in the last 15 seconds and 503 otherwise. It does not check external reachability.
 - `GET /api/metrics` returns the most recent system metrics and five minutes of rate samples. Rates are in bytes per second.

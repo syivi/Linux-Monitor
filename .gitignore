@@ -12,6 +12,8 @@
 *.pem
 *.key
 /compose.override.y*ml
+/compose.auth.y*ml
+/lite-node-id
 
 # Python and developer tools
 __pycache__/

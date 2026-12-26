@@ -82,8 +82,15 @@ try{
    assert(sizes.w<=width);
    assert(await page.locator('.storage').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    assert(await page.locator('.storage').evaluate(el=>[...el.children].every(row=>row.scrollWidth<=row.clientWidth+1)));
-   if(width===1440||width===390)await page.setViewportSize({width,height:sizes.h});
-   if(width===1440||width===390)await page.screenshot({path:root+'/docs/images/'+(width===1440?'dashboard':'mobile')+'-'+l+'.png',fullPage:true,animations:'disabled'});
+   if(width===1440||width===390){
+    await page.setViewportSize({width,height:sizes.h});
+    // Wait for the composited panels to repaint after expanding the viewport.
+    await page.evaluate(async()=>{
+      await document.fonts.ready;
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    });
+    await page.screenshot({path:root+'/docs/images/'+(width===1440?'dashboard':'mobile')+'-'+l+'.png',animations:'disabled'});
+   }
   }
   await page.setViewportSize({width:1440,height:1000});
  }

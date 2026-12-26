@@ -60,6 +60,12 @@ Useful RPC methods include `common:getNodes`, `common:getNodesLatestStatus`, `co
 
 The server allows 60 authenticated HTTP requests per minute across clients, including WebSocket handshakes. It accepts up to eight sockets, 20 frames per second per socket, 32 KiB per message and 16 calls per RPC batch. A **429** response signals a limit. Never put a key in a URL.
 
+## Storage
+
+The [storage sampler](storage.md) is optional. In `/api/metrics`, check `disk.scope` for `host` or `system_only`. In host mode this authenticated endpoint includes `disk.volumes` with mount paths. Live reports and history carry only the summary. Node and flat status fields use `disk_total`, `disk_used`, `disk_available`, `disk_reserved`, `disk_usable`, `disk_percent` and `disk_scope`. The legacy flat `disk` value still means used bytes.
+
+Request `disk.total`, `disk.used`, `disk.available`, `disk.reserved`, `disk.usable`, `disk.percent` with `public:queryMetrics`. All sizes are bytes. The percentage uses space available to ordinary users as the denominator (used plus available).
+
 ## Restart or rotate a key
 
 Keep `/data/lite-node-id` to retain the UUID on upgrade. Give independent hosts separate volumes. Set `MONITOR_NODE_NAME` to change the label. To rotate a key, replace its digest, recreate the container with the same volume, and update the client. Clearing the digest disables Lite and **reopens the original two JSON routes**.

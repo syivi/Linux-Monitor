@@ -23,6 +23,8 @@ The container shares the host network, mounts `/proc` and `/sys` read-only and u
 
 **Want to connect Lite?** [Enable the read-only API](docs/lite.md) with a key digest. The same image serves both modes. No key is required for the quick start above.
 
+**Monitoring multiple drives?** The storage card shows total, used, available and reserved space. [Enable host totals](docs/storage.md) to include eligible mounted drives such as USB disks. The one-line install monitors a single filesystem.
+
 ## Dashboard
 
 ![Linux Monitor in English showing system resources, traffic, disk activity and latency](docs/images/dashboard-en.png)
@@ -103,11 +105,11 @@ After editing `.env`, run `docker compose up -d` to apply changes. A simple `res
 
 Check interfaces with `ip -br link` and `ip -4 route show default`. Use `lsblk -o NAME,TYPE,SIZE,MOUNTPOINTS` to identify disks. Choose the interface explicitly for hosts with a VPN, multiple routes or no IPv4 default route.
 
-**Filesystem capacity and I/O use separate inputs.** The disk usage card reports the filesystem containing `disk-probe/`. To measure another filesystem, change the host side of `./disk-probe:/host/disk:ro` in Compose to a dedicated empty directory on that filesystem. The `DISK_DEVICES` setting controls I/O only.
+**Filesystem capacity and I/O use separate inputs.** By default the storage card reports the filesystem containing `disk-probe/`. To measure another filesystem, change the host side of `./disk-probe:/host/disk:ro` in Compose to a dedicated empty directory on that filesystem. The `DISK_DEVICES` setting controls I/O only.
 
 ## Data, backups and upgrades
 
-The named Docker volume `linux-monitor-data` holds application data. Disk usage reflects the filesystem containing this volume. To upgrade, back up your data and pull the desired version, then stop and remove the old container and recreate it with the same volume and options. Compose data from `./data` does not migrate automatically. To reuse it, stop the original instance and replace `linux-monitor-data:/data` with the absolute path to the original data directory followed by `:/data`.
+The named Docker volume `linux-monitor-data` holds application data. By default disk usage reflects the filesystem containing this volume. To upgrade, back up your data and pull the desired version, then stop and remove the old container and recreate it with the same volume and options. Compose data from `./data` does not migrate automatically. To reuse it, stop the original instance and replace `linux-monitor-data:/data` with the absolute path to the original data directory followed by `:/data`.
 
 When migrating from `ubuntu-monitor`, keep the original bind mount or named volume `ubuntu-monitor-data`. Stop the original instance before sharing its port or storage. Legacy images are available at `ghcr.io/syivi/ubuntu-monitor`. New releases use `ghcr.io/syivi/linux-monitor`.
 

@@ -59,11 +59,16 @@
         </article>
         <article class="panel metric">
           <div class="label">
-            <span data-i18n="diskUsage">磁盘使用率</span><span class="tag">FILESYSTEM</span>
+            <span data-i18n="diskUsage">磁盘容量</span><span class="tag" id="diskSource">—</span>
           </div>
           <div class="metricbody">
             <div class="ring amber" id="diskRing"><strong id="disk">—</strong></div>
-            <div class="detail"><b id="diskSize">—</b><small id="diskFree">可用 —</small></div>
+            <div class="detail storage">
+              <b><span data-i18n="diskTotal">总容量</span><span id="diskSize">—</span></b>
+              <small><span data-i18n="diskUsed">已用</span><span id="diskUsed">—</span></small>
+              <small><span data-i18n="available">可用</span><span id="diskFree">—</span></small>
+              <small><span data-i18n="diskReserved">系统预留</span><span id="diskReserved">—</span></small>
+            </div>
           </div>
         </article>
         <article class="panel load">

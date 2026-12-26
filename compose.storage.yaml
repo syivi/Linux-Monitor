@@ -1,0 +1,10 @@
+# Optional overlay. Set up the host user socket first (docs/storage.md).
+services:
+  monitor:
+    volumes:
+      - type: bind
+        source: ${HOME}/.local/share/linux-monitor/run
+        target: /run/linux-monitor
+        read_only: true
+        bind:
+          create_host_path: false

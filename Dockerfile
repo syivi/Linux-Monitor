@@ -10,7 +10,7 @@ RUN apt-get -o Acquire::Retries=3 update \
 WORKDIR /app
 COPY app.py LICENSE ./
 COPY monitor_api/__init__.py monitor_api/__main__.py monitor_api/lite.py \
-     monitor_api/page.py monitor_api/socket_api.py monitor_api/view.js ./monitor_api/
+     monitor_api/page.py monitor_api/socket_api.py monitor_api/storage.py monitor_api/view.js ./monitor_api/
 COPY static/index.html static/style.css static/app.js static/logo.svg ./static/
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     SYS_DIR=/host/sys DISK_PATH=/data BIND_IP=127.0.0.1 PORT=8091

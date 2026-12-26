@@ -1,0 +1,9 @@
+[Unit]
+Description=Linux Monitor local storage sampler
+Requires=linux-monitor-storage.socket
+After=linux-monitor-storage.socket
+
+[Service]
+ExecStart=/usr/bin/python3 -I -B %h/.local/share/linux-monitor/storage.py
+NoNewPrivileges=yes
+UMask=0077

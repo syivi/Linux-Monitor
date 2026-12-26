@@ -13,6 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from monitor_api import storage
+
 # Keep the original CLI, but import the collector under one canonical module
 # name so the HTTP adapters and sampling threads share the same state.
 if __name__ == "__main__":
@@ -112,17 +114,11 @@ def mem():
     }
 
 
+_storage_probe = storage.DiskProbe()
+
+
 def disk_space():
-    s = os.statvfs(DISK_PATH)
-    total = s.f_blocks * s.f_frsize
-    used = (s.f_blocks - s.f_bfree) * s.f_frsize
-    avail = s.f_bavail * s.f_frsize
-    return {
-        "total": total,
-        "used": used,
-        "available": avail,
-        "percent": 100 * used / (used + avail) if used + avail else 0,
-    }
+    return _storage_probe(DISK_PATH)
 
 
 def disk_raw():
@@ -465,6 +461,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/metrics":
                 with LOCK:
                     data = {**LATEST, "recent": list(RECENT)}
+                if "disk" in data:
+                    data["disk"] = storage.summary(data["disk"])
                 data["has_wallpaper"] = (DATA / "background.jpg").is_file()
                 self.send(
                     json.dumps(data, allow_nan=False).encode(), "application/json"

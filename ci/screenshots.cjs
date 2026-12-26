@@ -15,7 +15,7 @@ function metrics(){
   recent.push([ts-300+j*2,read*MiB,write*MiB,rx*1e6,tx*1e6]);
  }
  const [,read,write,rx,tx]=recent.at(-1);
- return {ts,cpu:23.7,cores:8,load:[1.28,1.06,.82],memory:{total:16*GiB,used:6.42*GiB,percent:40.1},disk:{total:468*GiB,used:128*GiB,available:340*GiB,percent:27.4},disks:['nvme0n1'],interface:'eth0',io:{read,write,read_total:42.3*GiB,write_total:18.7*GiB},network:{rx,tx,rx_total:126.4*GiB,tx_total:31.8*GiB},uptime:436080,activity:{processes:182},hardware:{cpu_temp_c:42,cpu_power_w:9.3},recent};
+ return {ts,cpu:23.7,cores:8,load:[1.28,1.06,.82],memory:{total:16*GiB,used:6.42*GiB,percent:40.1},disk:{total:468*GiB,used:128*GiB,available:328*GiB,reserved:12*GiB,usable:456*GiB,percent:100*128/456,scope:'host'},disks:['nvme0n1'],interface:'eth0',io:{read,write,read_total:42.3*GiB,write_total:18.7*GiB},network:{rx,tx,rx_total:126.4*GiB,tx_total:31.8*GiB},uptime:436080,activity:{processes:182},hardware:{cpu_temp_c:42,cpu_power_w:9.3},recent};
 }
 function latency(){
  const end=stamp(), series={};
@@ -37,6 +37,11 @@ from monitor_api import page
 sample, history = json.load(sys.stdin)
 html = page.render(sample).decode()
 sample['cpu'] = 44.2
+sample['disk']['scope'] = 'system_only'
+sample['disk']['total'] -= 100 * 1024**3
+sample['disk']['available'] -= 100 * 1024**3
+sample['disk']['usable'] -= 100 * 1024**3
+sample['disk']['percent'] = 100 * sample['disk']['used'] / sample['disk']['usable']
 refresh = page.render(sample).decode()
 svg = page.latency(history).decode()
 app.PING_ENABLED = False
@@ -44,7 +49,7 @@ print(json.dumps([html, refresh, svg, page.render(sample).decode()]))
 `], {cwd:root, input: JSON.stringify([sample,latency()]), encoding:'utf8', maxBuffer:4*1024*1024}));
 }
 (async()=>{
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking','--disable-sync','--no-first-run']});
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--disable-gpu-compositing','--disable-background-networking','--disable-sync','--no-first-run']});
 try{
  const ctx=await browser.newContext({viewport:{width:1440,height:1000},deviceScaleFactor:1,reducedMotion:'reduce',locale:'zh-CN',timezoneId:'UTC'});
  const page=await ctx.newPage();
@@ -64,17 +69,32 @@ try{
  const open=async()=>{await page.goto('http://monitor.test/');await page.waitForSelector('.status.online');await page.waitForFunction(()=>document.querySelector('#cpu').textContent==='23.7%');};
  await open(); assert.equal(await page.locator("h1").textContent(), "Linux Monitor");
  for(const l of ['zh','en']){
-  if(l==='en')await page.locator('#langToggle').click();
+  if(l==='en'){
+   await page.locator('#langToggle').click();
+   await open();
+   assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  }
   await page.mouse.move(0,0);
   await page.waitForFunction(()=>document.querySelector('#historyNote').textContent.includes('2880'));
-  for(const width of [1440,1141,1024,768,620,390,360,320]){
+  assert.equal(await page.locator('#diskSource').textContent(),l==='zh'?'整机':'Host');
+  assert.deepEqual(await page.locator('.storage span:last-child').allTextContents(),['468.0 GiB','128.0 GiB','328.0 GiB','12.0 GiB']);
+  for(const width of [1440,1141,1024,768,620,428,390,360,320]){
    await page.setViewportSize({width,height:1000});
    await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
    const sizes=await page.evaluate(()=>({w:document.body.scrollWidth,h:document.body.scrollHeight,clipped:[...document.querySelectorAll('.panel,.target,.detail,.pair,.loadgrid,.traffic-total,.ranges,.metricbody,.label')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>[e.className,e.scrollWidth,e.clientWidth])}));
    console.log(l,width,sizes);
    assert(sizes.w<=width);
-   if(width===1440||width===390)await page.setViewportSize({width,height:sizes.h});
-   if(width===1440||width===390)await page.screenshot({path:root+'/docs/images/'+(width===1440?'dashboard':'mobile')+'-'+l+'.png',fullPage:true,animations:'disabled'});
+   assert(await page.locator('.storage').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   assert(await page.locator('.storage').evaluate(el=>[...el.children].every(row=>row.scrollWidth<=row.clientWidth+1)));
+   if(width===1440||width===428){
+    await page.setViewportSize({width,height:sizes.h});
+    // Wait for the composited panels to repaint after expanding the viewport.
+    await page.evaluate(async()=>{
+      await document.fonts.ready;
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    });
+    await page.screenshot({path:root+'/docs/images/'+(width===1440?'dashboard':'mobile')+'-'+l+'.png',animations:'disabled'});
+   }
   }
   await page.setViewportSize({width:1440,height:1000});
  }
@@ -107,10 +127,14 @@ try{
  await lite.waitForSelector('#netChart svg');
  await lite.waitForFunction(()=>document.querySelector('#historyNote').textContent.includes('2880'));
  await lite.waitForFunction(()=>document.querySelector('#cpu').textContent==='44.2%');
+ assert.equal(await lite.locator('#diskSize').textContent(),'368.0 GiB');
+ assert.equal(await lite.locator('#diskSource').textContent(),'单卷');
+ assert.equal(await lite.locator('#diskReserved').textContent(),'12.0 GiB');
  assert.equal(await lite.locator('#rx').textContent()!=='—',true);
  assert.equal(await lite.locator('#tx').textContent()!=='—',true);
  await lite.locator('#langToggle').click();
  assert.equal(await lite.locator('html').getAttribute('lang'),'en');
+ assert.equal(await lite.locator('#diskSource').textContent(),'Single volume');
  await lite.setViewportSize({width:390,height:960});
  await lite.locator('[data-hours="6"]').click();
  assert.equal(await lite.locator('#ranges .active').textContent(),'6H');

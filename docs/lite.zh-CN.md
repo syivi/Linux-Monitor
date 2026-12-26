@@ -60,6 +60,12 @@ unset LITE_KEY DIGEST
 
 所有客户端共享每分钟 60 次通过认证的 HTTP 请求额度，包含 WebSocket 握手。最多同时建立 8 个 WebSocket 连接，每个连接每秒最多 20 帧。请求消息最大 32 KiB，每批最多 16 个 RPC 调用。触发限制时可能返回 **429**。
 
+## 磁盘容量
+
+[整机采集器](storage.zh-CN.md)可以按需启用。`/api/metrics` 中的 `disk.scope` 为 `host`（整机）或 `system_only`（单卷）。开启整机统计后，只有经过认证的这个接口会在 `disk.volumes` 中返回各卷的挂载路径。实时报告和历史记录只保存汇总值。节点与扁平状态字段包括 `disk_total`、`disk_used`、`disk_available`、`disk_reserved`、`disk_usable`、`disk_percent` 和 `disk_scope`。原有的扁平字段 `disk` 仍表示已用字节数。
+
+使用 `public:queryMetrics` 可查询 `disk.total`、`disk.used`、`disk.available`、`disk.reserved`、`disk.usable`、`disk.percent`。容量单位为字节，使用率为已用空间占「已用加可用」的百分比。
+
 ## 升级和更换密钥
 
 保留 `/data/lite-node-id` 即可在升级后沿用原节点 ID。不同主机请使用独立数据卷。通过 `MONITOR_NODE_NAME` 设置节点显示名称。更换密钥时，更新摘要并挂载原卷重建容器，再更新客户端密钥。清空摘要会关闭 Lite，**原有两个 JSON 接口也会恢复免认证访问**。

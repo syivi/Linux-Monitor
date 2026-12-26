@@ -94,6 +94,13 @@ def spark(samples, end, network):
 CELL = re.compile(r'<(?P<tag>strong|b|small|span|div|canvas)\b(?P<attrs>[^>]*?\bid="(?P<id>[\w-]+)"[^>]*)>'
                   r'(?P<content>[^<>]*|<i></i>[^<>]*)</(?P=tag)\s*>')
 
+
+def disk_size(n):
+    if n is not None and 100 * 2**30 <= n < 2**40:
+        return f'{n / 2**30:.1f} GiB'
+    return size(n)
+
+
 def render(m):
     stamp = int(m.get('ts', 0))
     fresh = time.time() - stamp < 15
@@ -103,12 +110,11 @@ def render(m):
     minutes = int(m.get('uptime', 0)//60)
     d, h, mins = minutes//1440, minutes//60%24, minutes%60
     cores = m.get('cores', EMPTY)
-    available = size(disk.get('available'))
     disks = ', '.join(m.get('disks', []))
     words = {
         'uptime': (f'运行 {d}天 {h}小时 {mins}分', f'Uptime {d}d {h}h {mins}m'),
         'cores': (f'{cores} 核', f'{cores} cores'),
-        'diskFree': ('可用 ' + available, 'Available ' + available),
+        'diskSource': ('整机', 'Host') if disk.get('scope') == 'host' else ('单卷', 'Single volume'),
         'diskNames': (disks or '未检测', disks or 'Not detected'),
     }
 
@@ -120,7 +126,8 @@ def render(m):
         'cpuPower': decimal(hw.get('cpu_power_w'), ' W'),
         'processCount': activity.get('processes') if activity.get('processes') is not None else EMPTY,
         'memSize': size(mem.get('used'))+' / ' + size(mem.get('total')),
-        'diskSize': size(disk.get('used'))+' / ' + size(disk.get('total')),
+        'diskSize': disk_size(disk.get('total')), 'diskUsed': disk_size(disk.get('used')),
+        'diskFree': disk_size(disk.get('available')), 'diskReserved': disk_size(disk.get('reserved')),
         'read': size(io.get('read'), True), 'write': size(io.get('write'), True),
         'readSum': '↓ ' + size(io.get('read_total')), 'writeSum': '↑ ' + size(io.get('write_total')),
         'iface': m.get('interface', EMPTY), 'rx': size(net.get('rx'), True, True),

@@ -253,6 +253,22 @@ footer {
   color: var(--muted);
   margin-top: 6px;
 }
+.detail.storage > * {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 4px;
+  flex-wrap: wrap;
+  line-height: 1.35;
+}
+.storage span:last-child {
+  margin-left: auto;
+  color: var(--text);
+  white-space: nowrap;
+}
+.storage #diskFree {
+  color: var(--mint);
+}
 .bar {
   --c: var(--blue);
   height: 5px;

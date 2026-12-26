@@ -23,7 +23,12 @@ const translations = {
     allCores: "全核平均使用率",
     memoryUsage: "内存使用率",
     usedTotal: "已用 / 总容量",
-    diskUsage: "磁盘使用率",
+    diskUsage: "磁盘容量",
+    diskTotal: "总容量",
+    diskUsed: "已用",
+    diskReserved: "系统预留",
+    diskHost: "整机",
+    diskSingle: "单卷",
     loadAverage: "负载平均值",
     minute1: "1 分钟",
     minute5: "5 分钟",
@@ -89,7 +94,12 @@ const translations = {
     allCores: "Average across all cores",
     memoryUsage: "Memory usage",
     usedTotal: "Used / total",
-    diskUsage: "Disk usage",
+    diskUsage: "Storage",
+    diskTotal: "Total",
+    diskUsed: "Used",
+    diskReserved: "Reserved",
+    diskHost: "Host",
+    diskSingle: "Single volume",
     loadAverage: "Load average",
     minute1: "1 min",
     minute5: "5 min",
@@ -175,6 +185,8 @@ const fmt = (n, units, base = 1024) => {
   return `${n.toFixed(n >= 100 || i === 0 ? 0 : n >= 10 ? 1 : 2)} ${units[i]}`;
 };
 const bytes = (n) => fmt(n, ["B", "KiB", "MiB", "GiB", "TiB"]);
+const diskSize = (n) =>
+  n >= 100 * 2 ** 30 && n < 2 ** 40 ? (n / 2 ** 30).toFixed(1) + " GiB" : bytes(n);
 const speed = (n) => fmt(n, ["B/s", "KiB/s", "MiB/s", "GiB/s"]);
 const networkSpeed = (n) => fmt(n, ["B/s", "KB/s", "MB/s"], 1000);
 const pct = (n) => (n == null ? "—" : n.toFixed(1) + "%");
@@ -364,8 +376,11 @@ function renderMetrics(m) {
   ring("mem", m.memory.percent);
   ring("disk", m.disk.percent);
   txt("memSize", bytes(m.memory.used) + " / " + bytes(m.memory.total));
-  txt("diskSize", bytes(m.disk.used) + " / " + bytes(m.disk.total));
-  txt("diskFree", tr("available") + " " + bytes(m.disk.available));
+  txt("diskSource", tr(m.disk.scope === "host" ? "diskHost" : "diskSingle"));
+  txt("diskSize", diskSize(m.disk.total));
+  txt("diskUsed", diskSize(m.disk.used));
+  txt("diskFree", diskSize(m.disk.available));
+  txt("diskReserved", diskSize(m.disk.reserved));
   ["load1", "load5", "load15"].forEach((id, i) => txt(id, m.load[i].toFixed(2)));
   let d = m.io;
   txt("diskNames", m.disks.join(", ") || tr("diskUnknown"));

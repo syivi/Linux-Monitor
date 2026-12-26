@@ -27,6 +27,8 @@ case "$1" in
     node --check static/app.js
     node --check monitor_api/view.js
     docker compose --env-file .env.example config -q
+    docker compose --env-file .env.example -f compose.yaml -f compose.storage.yaml config -q
+    systemd-analyze verify systemd/linux-monitor-storage.socket systemd/linux-monitor-storage.service
     for arch in amd64 arm64; do
       docker buildx build --platform "linux/$arch" --load -t "monitor-test:$arch" .
       bash ci/smoke.sh "monitor-test:$arch" "$arch"

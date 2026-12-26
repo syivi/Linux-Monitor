@@ -160,6 +160,33 @@ class LiteTests(unittest.TestCase):
         self.assertEqual(self.get("/api/admin/client/" + lite.NODE)["name"], lite.NAME)
         self.assertEqual(self.get("/api/metrics")["cpu"], 25.5)
 
+    def test_host_storage_projection(self):
+        app.LATEST['disk'].update(
+            scope="host", available=9400, usable=9900, reserved=100,
+            percent=100 * 500 / 9900, volumes=[{"mountpoint": "/private-fixture"}],
+        )
+        self.assertEqual(self.get("/api/metrics")["disk"]["volumes"][0]["mountpoint"],
+                         "/private-fixture")
+        for route in ("/", "/api/nodes", "/api/clients", "/api/records/load",
+                      "/api/recent/" + lite.NODE):
+            self.assertNotIn(b"private-fixture", self.request(route, AUTH)[1])
+        node = self.get("/api/nodes")["data"][0]
+        latest = self.call("common:getNodesLatestStatus", uuid=lite.NODE)
+        for row in (node, latest):
+            self.assertEqual(row["disk_scope"], "host")
+            self.assertEqual(row["disk_used"], 500)
+            self.assertEqual(row["disk_reserved"], 100)
+            self.assertEqual(row["disk_available"], 9400)
+        self.assertEqual(latest["disk"], 500)
+        fields = ["disk." + k for k in ("used", "total", "available", "reserved", "usable", "percent")]
+        series = self.call("public:queryMetrics", metric_keys=fields)["series"]
+        self.assertEqual([r["points"][0]["value"] for r in series],
+                         [500, 10000, 9400, 100, 9900, 100 * 500 / 9900])
+        self.assertEqual(series[-1]["unit"], "%")
+        live = self.websocket("/api/clients", "get")["data"]["data"][lite.NODE]
+        self.assertNotIn("volumes", live["disk"])
+        self.assertEqual(live["disk"]["reserved"], 100)
+
     def test_rpc_and_history(self):
         stats = self.call("public:getPingMetricStats", task_id=1)["stats"][0]
         self.assertEqual((stats["loss"], stats["p50"], stats["p99"]), (25, 20, 30))

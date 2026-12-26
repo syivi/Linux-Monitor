@@ -1,0 +1,12 @@
+[Unit]
+Description=Linux Monitor local storage sampler socket
+
+[Socket]
+ListenStream=%h/.local/share/linux-monitor/run/storage.sock
+# The private parent is 0700. Only the nested run directory is bound to Docker.
+DirectoryMode=0700
+SocketMode=0622
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

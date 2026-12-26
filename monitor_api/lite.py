@@ -9,6 +9,7 @@ import time
 import uuid
 
 import app
+from . import storage
 
 # The protocol reports one local node and a synthetic read-only user.
 # Neither identifier is an authentication credential.
@@ -99,7 +100,7 @@ def report(m):
     swap, connections = extras()
     obj = dict(cpu={'usage': m['cpu'] or 0}, ram=dict(total=mem['total'], used=mem['used']),
                swap=swap, load=dict(zip(('load1', 'load5', 'load15'), m['load'])),
-               disk=dict(total=disk['total'], used=disk['used']),
+               disk=storage.summary(disk),
                network={name: int(net.get(key) or 0) for name, key in
                         [('up', 'tx'), ('down', 'rx'), ('totalUp', 'tx_total'), ('totalDown', 'rx_total')]},
                connections=connections, uptime=int(m['uptime']), process=m['activity']['processes'] or 0,
@@ -137,6 +138,10 @@ def current():
         return REPORTS[-1]
 
 
+def disk_fields(report):
+    return {'disk_' + key: value for key, value in storage.summary(report['disk']).items()}
+
+
 def node(detail=False):
     t, r = current()
     with app.LOCK:
@@ -144,7 +149,7 @@ def node(detail=False):
     item = dict(uuid=NODE, name=NAME, cpu_name=CPU_NAME, cpu_cores=cores,
                 cpu_physical_cores=0, arch=os.uname().machine, os='Linux', kernel_version='',
                 virtualization='', gpu_name='', mem_total=r['ram']['total'],
-                swap_total=r['swap'].get('total', 0), disk_total=r['disk']['total'],
+                swap_total=r['swap'].get('total', 0), **disk_fields(r),
                 region='', region_override='', public_remark='', group='', tags='', bandwidth='',
                 weight=0, hidden=False, price=-1, currency='', billing_cycle=0, auto_renewal=False,
                 expired_at=None, expiry_timezone='UTC', traffic_limit=0,
@@ -161,7 +166,7 @@ def flat(r):
                 cpu=r['cpu']['usage'], ram=r['ram']['used'], ram_total=r['ram']['total'],
                 mem_used=r['ram']['used'], mem_total=r['ram']['total'],
                 swap=r['swap'].get('used', 0), swap_total=r['swap'].get('total', 0),
-                disk=r['disk']['used'], disk_total=r['disk']['total'],
+                disk=r['disk']['used'], **disk_fields(r),
                 load=r['load']['load1'], load1=r['load']['load1'], load5=r['load']['load5'],
                 load15=r['load']['load15'],
                 # Lite expects B/s here, not cumulative counters.
@@ -271,7 +276,10 @@ def reports(start, end):
 
 
 FIELDS = {'cpu.usage': ('cpu', '%'), 'memory.used': ('ram', 'bytes'), 'swap.used': ('swap', 'bytes'),
-        'load.average': ('load', ''), 'disk.used': ('disk', 'bytes'), 'net.in.rate': ('net_in_speed', 'bytes/s'),
+        'load.average': ('load', ''), 'disk.used': ('disk', 'bytes'),
+        'disk.total': ('disk_total', 'bytes'), 'disk.available': ('disk_available', 'bytes'),
+        'disk.reserved': ('disk_reserved', 'bytes'), 'disk.usable': ('disk_usable', 'bytes'),
+        'disk.percent': ('disk_percent', '%'), 'net.in.rate': ('net_in_speed', 'bytes/s'),
         'net.out.rate': ('net_out_speed', 'bytes/s'), 'net.total.up': ('net_total_up', 'bytes'),
         'net.total.down': ('net_total_down', 'bytes'), 'process.count': ('process', 'count'),
         'connections.tcp': ('connections', 'count'), 'connections.udp': ('connections_udp', 'count'),
@@ -324,7 +332,7 @@ def query(p, history):
             continue
         field, unit = FIELDS[k]
         if field:
-            series(k, unit, [(t, f[field]) for t, f in samples], 2, {})
+            series(k, unit, [(t, f.get(field)) for t, f in samples], 2, {})
         else:
             for i, name, a in ping_series(p, history(), start, end):
                 if k == 'ping.loss':

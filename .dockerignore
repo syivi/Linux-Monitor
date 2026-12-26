@@ -14,4 +14,5 @@
 !monitor_api/lite.py
 !monitor_api/page.py
 !monitor_api/socket_api.py
+!monitor_api/storage.py
 !monitor_api/view.js

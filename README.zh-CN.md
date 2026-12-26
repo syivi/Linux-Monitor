@@ -23,6 +23,8 @@ docker run -d --pull=always --name linux-monitor --restart unless-stopped --netw
 
 **需要接入 Lite 面板？** 同一个镜像支持[开启只读 API](docs/lite.zh-CN.md)。设置密钥摘要后生效。上面的普通安装命令无需密钥。
 
+**有多块硬盘？** 磁盘卡片分别显示总容量、已用、可用和系统预留。一行安装默认统计单卷。[开启整机统计](docs/storage.zh-CN.md)后，可合并计算符合条件的内置盘和已挂载的 USB 硬盘。
+
 ## 界面预览
 
 ![Linux Monitor 中文界面，显示系统概览、网络与磁盘趋势和延迟曲线](docs/images/dashboard-zh.png)
@@ -103,11 +105,11 @@ ssh -N -L 127.0.0.1:18091:127.0.0.1:8091 user@server
 
 用 `ip -br link` 和 `ip -4 route show default` 核对网卡，用 `lsblk -o NAME,TYPE,SIZE,MOUNTPOINTS` 核对磁盘。没有 IPv4 默认路由或使用多网卡、VPN 时，建议手动指定网卡。
 
-**磁盘容量和读写量是独立的。** 容量卡片显示 `disk-probe/` 所在文件系统。要监控其他挂载点的容量，可将 Compose 中 `./disk-probe:/host/disk:ro` 的左侧改为目标文件系统中的专用空目录。`DISK_DEVICES` 只影响 I/O 统计。
+**磁盘容量和读写量是独立的。** 容量卡片默认显示 `disk-probe/` 所在文件系统。要监控其他挂载点的容量，可将 Compose 中 `./disk-probe:/host/disk:ro` 的左侧改为目标文件系统中的专用空目录。`DISK_DEVICES` 只影响 I/O 统计。
 
 ## 数据、备份与升级
 
-一行版使用 Docker 命名卷 `linux-monitor-data` 保存数据，磁盘容量显示该卷所在的文件系统。升级时先备份数据并拉取目标版本，再停止和移除旧容器，用原命名卷和相同参数重新创建。旧版 Compose 的 `./data` 不会自动迁入命名卷。要保留旧数据，可将命令中的 `linux-monitor-data:/data` 改成原数据目录的绝对路径加 `:/data`，并确保旧实例已停止。
+一行版使用 Docker 命名卷 `linux-monitor-data` 保存数据，磁盘容量默认显示该卷所在的文件系统。升级时先备份数据并拉取目标版本，再停止和移除旧容器，用原命名卷和相同参数重新创建。旧版 Compose 的 `./data` 不会自动迁入命名卷。要保留旧数据，可将命令中的 `linux-monitor-data:/data` 改成原数据目录的绝对路径加 `:/data`，并确保旧实例已停止。
 
 从旧版 `ubuntu-monitor` 改名升级时，请继续使用原来的数据目录或原命名卷 `ubuntu-monitor-data`，并在使用同一端口或数据卷前先停止旧实例。旧镜像位于 `ghcr.io/syivi/ubuntu-monitor`，后续更新发布到 `ghcr.io/syivi/linux-monitor`。
 

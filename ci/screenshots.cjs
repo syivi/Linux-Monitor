@@ -49,7 +49,7 @@ print(json.dumps([html, refresh, svg, page.render(sample).decode()]))
 `], {cwd:root, input: JSON.stringify([sample,latency()]), encoding:'utf8', maxBuffer:4*1024*1024}));
 }
 (async()=>{
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking','--disable-sync','--no-first-run']});
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--disable-gpu-compositing','--disable-background-networking','--disable-sync','--no-first-run']});
 try{
  const ctx=await browser.newContext({viewport:{width:1440,height:1000},deviceScaleFactor:1,reducedMotion:'reduce',locale:'zh-CN',timezoneId:'UTC'});
  const page=await ctx.newPage();
@@ -69,12 +69,16 @@ try{
  const open=async()=>{await page.goto('http://monitor.test/');await page.waitForSelector('.status.online');await page.waitForFunction(()=>document.querySelector('#cpu').textContent==='23.7%');};
  await open(); assert.equal(await page.locator("h1").textContent(), "Linux Monitor");
  for(const l of ['zh','en']){
-  if(l==='en')await page.locator('#langToggle').click();
+  if(l==='en'){
+   await page.locator('#langToggle').click();
+   await open();
+   assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  }
   await page.mouse.move(0,0);
   await page.waitForFunction(()=>document.querySelector('#historyNote').textContent.includes('2880'));
   assert.equal(await page.locator('#diskSource').textContent(),l==='zh'?'整机':'Host');
   assert.deepEqual(await page.locator('.storage span:last-child').allTextContents(),['468.0 GiB','128.0 GiB','328.0 GiB','12.0 GiB']);
-  for(const width of [1440,1141,1024,768,620,390,360,320]){
+  for(const width of [1440,1141,1024,768,620,428,390,360,320]){
    await page.setViewportSize({width,height:1000});
    await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
    const sizes=await page.evaluate(()=>({w:document.body.scrollWidth,h:document.body.scrollHeight,clipped:[...document.querySelectorAll('.panel,.target,.detail,.pair,.loadgrid,.traffic-total,.ranges,.metricbody,.label')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>[e.className,e.scrollWidth,e.clientWidth])}));
@@ -82,7 +86,7 @@ try{
    assert(sizes.w<=width);
    assert(await page.locator('.storage').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    assert(await page.locator('.storage').evaluate(el=>[...el.children].every(row=>row.scrollWidth<=row.clientWidth+1)));
-   if(width===1440||width===390){
+   if(width===1440||width===428){
     await page.setViewportSize({width,height:sizes.h});
     // Wait for the composited panels to repaint after expanding the viewport.
     await page.evaluate(async()=>{
